@@ -8,14 +8,17 @@
  *     Connects to the engine WebSocket and applies take/out/clear commands.
  *     Background is transparent, so the host compositor keys it over video.
  *
- *   - Studio preview: included by the designer app, mounted into a preview
- *     panel and driven directly through the same take/clear API.
+ *   - Studio preview: mounted by the designer and driven through the same
+ *     take/clear API, and buildScene() for the WYSIWYG editing canvas.
  *
  * Layer model (see docs/scene-format.md):
- *   rect  — a positioned box (backgrounds, bars, frames)
- *   text  — a text block with {{field}} placeholders
- *   image — a fitted image from a URL (may itself be a {{field}})
- * Every layer supports in/out animations: none, fade, slide, pop.
+ *   rect   — a positioned box (backgrounds, bars, chips, frames)
+ *   text   — a styled text block with {{field}} placeholders
+ *   image  — a fitted image from a URL (may itself be a {{field}})
+ *   clock  — a live station clock (24h/12h, optional seconds, optional TZ)
+ *   ticker — a seamless marquee news ticker inside the layer bounds
+ * Every layer supports in/out animations (none/fade/slide/pop) with an
+ * optional entrance delay for staggered builds, plus rotation.
  */
 (() => {
   'use strict';
@@ -27,15 +30,17 @@
 .fc-stage{position:absolute;left:50%;top:50%;width:${STAGE_W}px;height:${STAGE_H}px;transform-origin:center center;overflow:hidden;}
 .fc-root{position:absolute;inset:0;}
 .fc-layer{position:absolute;box-sizing:border-box;}
-.fc-rect{background:var(--fc-bg,#0f172a);border-radius:var(--fc-radius,0);opacity:var(--fc-opacity,1);}
-.fc-text{display:flex;align-items:center;justify-content:var(--fc-halign,flex-start);font-family:var(--fc-font,'Inter','Segoe UI','Helvetica Neue',Arial,sans-serif);font-size:var(--fc-size,48px);font-weight:var(--fc-weight,700);color:var(--fc-color,#ffffff);line-height:var(--fc-lh,1.2);text-align:var(--fc-talign,left);white-space:pre-wrap;}
-.fc-image{overflow:hidden;}
+.fc-anim{width:100%;height:100%;position:relative;}
+.fc-rect{width:100%;height:100%;background:var(--fc-bg,#0f172a);border-radius:var(--fc-radius,0);box-shadow:var(--fc-shadow,none);}
+.fc-text{width:100%;height:100%;display:flex;align-items:var(--fc-valign,center);justify-content:var(--fc-halign,flex-start);box-sizing:border-box;font-family:var(--fc-font,'Inter','Segoe UI','Helvetica Neue',Arial,sans-serif);font-size:var(--fc-size,48px);font-weight:var(--fc-weight,700);font-style:var(--fc-fstyle,normal);color:var(--fc-color,#ffffff);line-height:var(--fc-lh,1.2);letter-spacing:var(--fc-ls,0px);text-align:var(--fc-talign,left);text-transform:var(--fc-transform,none);white-space:var(--fc-ws,pre-wrap);background:var(--fc-textbg,transparent);padding:var(--fc-pad,0px);border-radius:var(--fc-radius,0);text-shadow:var(--fc-tshadow,none);overflow:hidden;}
+.fc-image{width:100%;height:100%;overflow:hidden;border-radius:var(--fc-radius,0);box-shadow:var(--fc-shadow,none);}
 .fc-image img{width:100%;height:100%;object-fit:var(--fc-fit,cover);display:block;}
-.fc-ticker{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;overflow:hidden;}
-.fc-ticker-label{flex:none;padding:0 30px;font-family:'Inter','Segoe UI',Arial,sans-serif;font-weight:800;letter-spacing:2px;}
-.fc-ticker-track{flex:1;overflow:hidden;position:relative;height:100%;}
-.fc-ticker-text{position:absolute;left:0;top:50%;white-space:nowrap;font-family:'Inter','Segoe UI',Arial,sans-serif;font-weight:600;will-change:transform;animation:fc-marquee var(--fc-speed,60s) linear infinite;}
-@keyframes fc-marquee{from{transform:translate(0,-50%)}to{transform:translate(-100%,-50%)}}
+.fc-ticker{width:100%;height:100%;display:flex;align-items:center;overflow:hidden;background:var(--fc-bg,#f4f6f9);border-radius:var(--fc-radius,0);box-shadow:var(--fc-shadow,none);}
+.fc-ticker-label{flex:none;padding:0 26px;font-family:'Inter','Segoe UI',Arial,sans-serif;font-weight:800;letter-spacing:1.5px;white-space:nowrap;}
+.fc-marquee{flex:1;overflow:hidden;position:relative;height:100%;}
+.fc-marquee-inner{position:absolute;left:0;top:50%;display:flex;will-change:transform;animation:fc-marquee linear infinite;}
+.fc-marquee-inner span{white-space:nowrap;padding-right:var(--fc-gap,80px);font-family:'Inter','Segoe UI',Arial,sans-serif;font-weight:var(--fc-weight,600);font-size:var(--fc-size,34px);color:var(--fc-color,#0b2340);}
+@keyframes fc-marquee{from{transform:translate(0,-50%)}to{transform:translate(-50%,-50%)}}
 @keyframes fc-in-slide{from{transform:translate(var(--fc-dx,0),var(--fc-dy,0));opacity:0}to{transform:translate(0,0);opacity:1}}
 @keyframes fc-out-slide{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--fc-dx,0),var(--fc-dy,0));opacity:0}}
 @keyframes fc-in-fade{from{opacity:0}to{opacity:1}}
@@ -55,6 +60,26 @@
   let current = null;    // { scene, data, root }
   let clearSeq = 0;      // guards late removal against newer takes
 
+  // Live elements (clocks, tickers, auto-fit texts) registered per rendered root.
+  const liveClocks = new Set();
+  const liveTickers = new Set();
+  const fitTexts = new Set();
+  let clockTimer = null;
+
+  /** Shrink text until it fits its box — broadcast auto-fit, like real CGs. */
+  function fitText(el) {
+    if (!el.isConnected) { fitTexts.delete(el); return; }
+    let size = parseFloat(el.style.getPropertyValue('--fc-size')) || 48;
+    let guard = 40;
+    while (
+      guard-- > 0 && size > 14 &&
+      (el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5)
+    ) {
+      size -= 1;
+      el.style.setProperty('--fc-size', size + 'px');
+    }
+  }
+
   // ------------------------------------------------------------------ mount
 
   function mount(container) {
@@ -65,10 +90,8 @@
       document.head.appendChild(style);
     }
     host = container || document.body;
-    if (host === document.body) {
-      host.style.position = 'fixed';
-    } else {
-      host.style.position = 'relative';
+    if (getComputedStyle(host).position === 'static') {
+      host.style.position = host === document.body ? 'fixed' : 'relative';
     }
     host.style.left = '0';
     host.style.top = '0';
@@ -80,6 +103,9 @@
     host.appendChild(stage);
     fit();
     window.addEventListener('resize', fit);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => measureAllTickers());
+    }
     return stage;
   }
 
@@ -91,7 +117,7 @@
     stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
   }
 
-  // ----------------------------------------------------------------- layers
+  // ----------------------------------------------------------------- helpers
 
   function px(v, d) {
     const n = Number(v);
@@ -106,6 +132,81 @@
     });
   }
 
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function clockText(opts) {
+    const now = new Date();
+    let d = now;
+    const tz = Number(opts.tz);
+    if (opts.tz !== undefined && opts.tz !== '' && Number.isFinite(tz)) {
+      d = new Date(now.getTime() + (now.getTimezoneOffset() + tz) * 60000);
+    }
+    let h = d.getHours();
+    let suffix = '';
+    if (opts.format === '12h') {
+      suffix = h >= 12 ? ' PM' : ' AM';
+      h = h % 12 || 12;
+    }
+    let s = `${pad2(h)}:${pad2(d.getMinutes())}`;
+    if (opts.seconds) s += ':' + pad2(d.getSeconds());
+    return s + suffix;
+  }
+
+  function tickClocks() {
+    for (const c of liveClocks) {
+      if (!c.el.isConnected) { liveClocks.delete(c); continue; }
+      c.el.textContent = clockText(c);
+    }
+  }
+
+  function ensureClockTimer() {
+    if (!clockTimer) clockTimer = setInterval(tickClocks, 1000);
+  }
+
+  // ------------------------------------------------------------- ticker core
+
+  /** Re-measure marquees and re-fit texts (after fonts load / root swaps). */
+  function measureAllTickers() {
+    for (const t of liveTickers) {
+      if (!t.inner.isConnected) { liveTickers.delete(t); continue; }
+      measureTicker(t);
+    }
+    for (const el of fitTexts) fitText(el);
+  }
+
+  function measureTicker(t) {
+    const span = t.inner && t.inner.firstElementChild;
+    if (!span) return;
+    const w = span.offsetWidth || (t.text.length * t.size * 0.55);
+    const dist = Math.max(w, 200);
+    // px per second speed -> duration for one copy + gap
+    t.inner.style.animationDuration = (dist / Math.max(20, t.speed)) + 's';
+  }
+
+  function buildMarquee(text, style, data) {
+    const inner = document.createElement('div');
+    inner.className = 'fc-marquee-inner';
+    const t = {
+      inner,
+      text: resolve(text, data),
+      speed: Number(style.speed) || 70,
+      size: Number(style.size) || 34,
+    };
+    for (let i = 0; i < 2; i++) {
+      const span = document.createElement('span');
+      span.textContent = t.text;
+      inner.appendChild(span);
+    }
+    liveTickers.add(t);
+    // measure once it is in the DOM
+    requestAnimationFrame(() => measureTicker(t));
+    return { inner, t };
+  }
+
+  // ------------------------------------------------------------------ layers
+
   function buildLayer(layer, data) {
     const el = document.createElement('div');
     el.className = 'fc-layer';
@@ -116,35 +217,107 @@
     el.style.width = px(g.w, 400);
     el.style.height = px(g.h, 80);
     el.style.zIndex = String(layer.z || 1);
+    if (layer.rotation) el.style.transform = `rotate(${Number(layer.rotation)}deg)`;
+    if (layer.style && layer.style.opacity !== undefined) {
+      el.style.opacity = String(layer.style.opacity);
+    }
+
+    const inner = document.createElement('div');
+    inner.className = 'fc-anim';
+    el.appendChild(inner);
 
     const s = layer.style || {};
     if (layer.type === 'rect') {
-      el.classList.add('fc-rect');
-      if (s.bg) el.style.setProperty('--fc-bg', s.bg);
-      el.style.setProperty('--fc-radius', px(s.radius, 0));
-      if (s.opacity !== undefined) el.style.setProperty('--fc-opacity', String(s.opacity));
+      inner.classList.add('fc-rect');
+      if (s.bg) inner.style.setProperty('--fc-bg', s.bg);
+      inner.style.setProperty('--fc-radius', px(s.radius, 0));
+      if (s.shadow) inner.style.setProperty('--fc-shadow', '0 6px 24px rgba(0,0,0,.35)');
     } else if (layer.type === 'text') {
-      el.classList.add('fc-text');
-      if (s.color) el.style.setProperty('--fc-color', s.color);
-      el.style.setProperty('--fc-size', px(s.size, 48));
-      el.style.setProperty('--fc-weight', String(s.weight || 700));
-      if (s.font) el.style.setProperty('--fc-font', s.font);
-      el.style.setProperty('--fc-lh', String(s.lineHeight || 1.2));
-      const align = s.align || 'left';
-      el.style.setProperty('--fc-halign', align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start');
-      el.style.setProperty('--fc-talign', align);
-      el.textContent = resolve(layer.content || '', data);
+      inner.classList.add('fc-text');
+      applyTextVars(inner, s);
+      inner.textContent = resolve(layer.content || '', data);
+      if (s.fitText !== false) {
+        fitTexts.add(inner);
+        requestAnimationFrame(() => fitText(inner));
+      }
     } else if (layer.type === 'image') {
-      el.classList.add('fc-image');
-      if (s.fit) el.style.setProperty('--fc-fit', s.fit);
+      inner.classList.add('fc-image');
+      if (s.fit) inner.style.setProperty('--fc-fit', s.fit);
+      inner.style.setProperty('--fc-radius', px(s.radius, 0));
+      if (s.shadow) inner.style.setProperty('--fc-shadow', '0 6px 24px rgba(0,0,0,.35)');
       const img = document.createElement('img');
       img.src = resolve(layer.src || s.src || '', data);
       img.alt = '';
-      el.appendChild(img);
+      inner.appendChild(img); // image fills the animated inner box
+    } else if (layer.type === 'clock') {
+      inner.classList.add('fc-text');
+      applyTextVars(inner, s);
+      if (!s.align) inner.style.setProperty('--fc-halign', 'center');
+      const c = {
+        el: document.createElement('span'),
+        format: s.format || '24h',
+        seconds: !!s.seconds,
+        tz: s.tz,
+      };
+      inner.appendChild(c.el);
+      c.el.textContent = clockText(c);
+      liveClocks.add(c);
+      ensureClockTimer();
+    } else if (layer.type === 'ticker') {
+      inner.classList.add('fc-ticker');
+      if (s.bg) inner.style.setProperty('--fc-bg', s.bg);
+      inner.style.setProperty('--fc-radius', px(s.radius, 0));
+      if (s.shadow) inner.style.setProperty('--fc-shadow', '0 6px 24px rgba(0,0,0,.35)');
+      if (s.label) {
+        const label = document.createElement('div');
+        label.className = 'fc-ticker-label';
+        label.style.color = s.labelColor || '#ffffff';
+        label.style.background = s.labelBg || '#d21f2b';
+        label.style.fontSize = px(s.labelSize || Math.round((g.h || 80) * 0.44), 34);
+        label.style.borderRadius = px(s.radius, 0);
+        label.textContent = resolve(s.label, data);
+        inner.appendChild(label);
+      }
+      const track = document.createElement('div');
+      track.className = 'fc-marquee';
+      inner.style.setProperty('--fc-size', px(s.size, Math.round((g.h || 80) * 0.42)));
+      inner.style.setProperty('--fc-color', s.textColor || '#0b2340');
+      inner.style.setProperty('--fc-weight', String(s.weight || 600));
+      inner.style.setProperty('--fc-gap', px(s.gap, 80));
+      const { inner: mq } = buildMarquee(layer.text || s.text || '', s, data);
+      track.appendChild(mq);
+      inner.appendChild(track);
     }
     return el;
   }
 
+  function applyTextVars(inner, s) {
+    if (s.color) inner.style.setProperty('--fc-color', s.color);
+    if (s.bg) inner.style.setProperty('--fc-textbg', s.bg);
+    inner.style.setProperty('--fc-size', px(s.size, 48));
+    inner.style.setProperty('--fc-weight', String(s.weight || 700));
+    if (s.font) inner.style.setProperty('--fc-font', s.font);
+    inner.style.setProperty('--fc-lh', String(s.lineHeight || 1.2));
+    inner.style.setProperty('--fc-ls', px(s.letterSpacing, 0));
+    const align = s.align || 'left';
+    inner.style.setProperty('--fc-halign',
+      align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start');
+    inner.style.setProperty('--fc-talign', align);
+    const valign = s.valign || 'center';
+    inner.style.setProperty('--fc-valign',
+      valign === 'top' ? 'flex-start' : valign === 'bottom' ? 'flex-end' : 'center');
+    inner.style.setProperty('--fc-pad',
+      `${px(s.padY, 0)} ${px(s.padX, 0)}`);
+    inner.style.setProperty('--fc-radius', px(s.radius, 0));
+    inner.style.setProperty('--fc-transform', s.uppercase ? 'uppercase' : 'none');
+    inner.style.setProperty('--fc-fstyle', s.italic ? 'italic' : 'normal');
+    inner.style.setProperty('--fc-ws', s.nowrap ? 'nowrap' : 'pre-wrap');
+    if (s.shadow) {
+      inner.style.setProperty('--fc-tshadow', '0 2px 10px rgba(0,0,0,.45)');
+    }
+  }
+
+  /** Legacy full-width bottom ticker (kind="ticker" scenes). */
   function buildTicker(scene, data) {
     const t = scene.ticker || {};
     const root = document.createElement('div');
@@ -152,28 +325,31 @@
 
     const bar = document.createElement('div');
     bar.className = 'fc-ticker';
+    bar.style.position = 'absolute';
+    bar.style.left = '0';
+    bar.style.right = '0';
+    bar.style.bottom = '0';
     bar.style.height = px(t.height, 84);
-    bar.style.background = t.bg || '#b91c1c';
+    bar.style.setProperty('--fc-bg', t.bg || '#f4f6f9');
+    bar.style.setProperty('--fc-size', px(t.size, 40));
+    bar.style.setProperty('--fc-color', t.textColor || '#0b2340');
+    bar.style.setProperty('--fc-weight', String(t.weight || 600));
 
     if (t.label) {
       const label = document.createElement('div');
       label.className = 'fc-ticker-label';
       label.style.color = t.labelColor || '#ffffff';
+      label.style.background = t.labelBg || '#d21f2b';
       label.style.fontSize = px(t.labelSize || Math.round((t.height || 84) * 0.42), 34);
       label.textContent = t.label;
       bar.appendChild(label);
     }
 
     const track = document.createElement('div');
-    track.className = 'fc-ticker-track';
-    const text = document.createElement('div');
-    text.className = 'fc-ticker-text';
-    text.style.color = t.textColor || '#ffffff';
-    text.style.fontSize = px(t.size, 40);
-    text.style.setProperty('--fc-speed', (Number(t.speed) || 60) + 's');
+    track.className = 'fc-marquee';
     const template = t.text || (scene.fields && scene.fields[0] ? `{{${scene.fields[0].key}}}` : '');
-    text.textContent = resolve(template, data);
-    track.appendChild(text);
+    const { inner: mq } = buildMarquee(template, { speed: t.speed, size: t.size || 40 }, data);
+    track.appendChild(mq);
     bar.appendChild(track);
     root.appendChild(bar);
     return root;
@@ -184,21 +360,33 @@
     const root = document.createElement('div');
     root.className = 'fc-root';
     const layers = Array.isArray(scene.layers) ? scene.layers : [];
-    layers.forEach((l) => root.appendChild(buildLayer(l, data)));
+    layers.forEach((l) => {
+      const el = buildLayer(l, data);
+      if (l && l.hidden) el.style.visibility = 'hidden';
+      root.appendChild(el);
+    });
     return root;
   }
 
   // ------------------------------------------------------------- animations
 
   function applyAnim(el, anim, phase) {
-    if (!anim || !anim.type || anim.type === 'none') return 0;
-    const ms = Number(anim.ms) || 400;
-    el.style.setProperty('--fc-ms', ms + 'ms');
-    const dir = anim.dir || 'left';
-    el.style.setProperty('--fc-dx', dir === 'left' ? '-140px' : dir === 'right' ? '140px' : '0px');
-    el.style.setProperty('--fc-dy', dir === 'up' ? '-140px' : dir === 'down' ? '140px' : '0px');
-    el.classList.add(`fc-a-${phase}-${anim.type}`);
-    return ms;
+    if (!anim || !anim[phase] || !anim[phase].type || anim[phase].type === 'none') return 0;
+    const a = anim[phase];
+    const inner = el.querySelector(':scope > .fc-anim');
+    const target = inner || el;
+    const ms = Number(a.ms) || 400;
+    target.style.setProperty('--fc-ms', ms + 'ms');
+    const dir = a.dir || 'left';
+    target.style.setProperty('--fc-dx', dir === 'left' ? '-160px' : dir === 'right' ? '160px' : '0px');
+    target.style.setProperty('--fc-dy', dir === 'up' ? '-140px' : dir === 'down' ? '140px' : '0px');
+    if (phase === 'in' && Number(a.delay) > 0) {
+      target.style.animationDelay = `${Number(a.delay)}ms`;
+    } else {
+      target.style.animationDelay = '0ms';
+    }
+    target.classList.add(`fc-a-${phase}-${a.type}`);
+    return (Number(a.delay) || 0) + ms;
   }
 
   // ---------------------------------------------------------------- playout
@@ -245,7 +433,11 @@
     removeCurrent(1);
   }
 
-  const ForgeCast = { mount, take, clear, out, buildScene, resolve, STAGE_W, STAGE_H };
+  const ForgeCast = {
+    mount, take, clear, out, buildScene, resolve,
+    isOnAir: () => !!current,
+    STAGE_W, STAGE_H,
+  };
   window.ForgeCast = ForgeCast;
 
   // ------------------------------------------------------ overlay websocket
@@ -269,6 +461,17 @@
         if (m.type === 'take') ForgeCast.take(m.scene, m.data);
         else if (m.type === 'out') ForgeCast.out();
         else if (m.type === 'clear') ForgeCast.clear(0);
+        else if (m.type === 'state' && m.state && m.state.status === 'on_air' && m.state.onAir) {
+          // Late-joining browser source (OBS reconnect, page refresh):
+          // restore whatever the engine currently has on air.
+          if (ForgeCast.isOnAir()) return;
+          fetch(`/api/scenes/${encodeURIComponent(m.state.onAir.sceneId)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((scene) => {
+              if (scene && !ForgeCast.isOnAir()) ForgeCast.take(scene, m.state.onAir.data || {});
+            })
+            .catch(() => { /* next state broadcast will retry */ });
+        }
       });
       ws.addEventListener('close', () => setTimeout(open, 1500));
       ws.addEventListener('error', () => ws.close());

@@ -1,0 +1,145 @@
+# ForgeCast
+
+**An open-source broadcast graphics suite.**
+
+ForgeCast covers the core loop of professional broadcast graphics with
+original, MIT-licensed code: **design** templates in a web studio, **control**
+them from a rundown app, and **play them out** as a keyed overlay over your
+program video — on air in minutes, with nothing proprietary in the chain.
+
+It is an independent project inspired by the product category of commercial
+broadcast graphics stacks (real-time render engines, template designers,
+playout control clients, newsroom connectors, media managers). ForgeCast is
+not affiliated with, endorsed by, or derived from any commercial vendor, and
+contains no third-party proprietary code.
+
+```
+┌──────────┐   ┌──────────┐   ┌─────────────────────────────────────┐
+│  Studio  │   │ Control  │   │          Engine (port 8000)         │
+│ design   │──▶│ rundown  │──▶│ REST/WS ▸ playout state ▸ overlay   │
+│ scenes   │   │ & playout│   │                    ▸ on-air page    │
+└──────────┘   └──────────┘   └─────────────────────────────────────┘
+                      ▲ browser source (keyed over video)
+               Newsroom ▸ MAM ▸ Automation companion services
+```
+
+## Modules
+
+| Module | Path | What it does |
+| ------ | ---- | ------------ |
+| **Engine** | `apps/engine` | Playout server: scene store, playout state machine, REST + WebSocket control API, and the on-air overlay page you add as a browser source. |
+| **Studio** | `apps/studio` | Web scene designer: rect/text/image layers, fields, animations, live preview through the same renderer used on air. |
+| **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge. |
+| **Scene format** | `packages/scene-format` | The JSON contract shared by every app: schema, validator, template resolver, example scenes. |
+| **Newsroom** | `apps/newsroom` | Rundown store that publishes rundowns to the engine — the hand-off point for newsroom-style workflows. |
+| **MAM** | `apps/mam` | Minimal media asset library: upload images/clips, browse, serve by URL for use in scenes. |
+| **Automation** | `apps/automation` | Scheduled/interval-driven takes (top-of-hour bugs, looping promos). |
+
+## Quickstart
+
+Requires Node.js 18+.
+
+```bash
+git clone https://github.com/greenwickgov/forgecast
+cd forgecast
+npm install
+npm start
+```
+
+Then:
+
+| URL | Purpose |
+| --- | ------- |
+| `http://localhost:8000/` | Engine dashboard (status, links) |
+| `http://localhost:8000/studio` | Design scenes |
+| `http://localhost:8000/control` | Build a rundown, drive playout |
+| `http://localhost:8000/overlay` | **On-air output** — add as browser source |
+
+Go on air in 60 seconds:
+
+1. In OBS (or vMix/any compositor with browser sources), add a **Browser
+   Source** pointing at `http://<engine-host>:8000/overlay`, sized to your
+   canvas. The page background is transparent — graphics key straight over
+   your video.
+2. Open `/studio`, tweak the seeded *Lower Third — Basic* scene, hit **Save**.
+3. Open `/control`, add the scene to the rundown, edit the name field, hit
+   **TAKE**. Watch it slide in — in OBS and in the Studio preview.
+
+Docker instead of npm:
+
+```bash
+docker compose up
+# engine :8000 · newsroom :8010 · mam :8020 · automation :8030
+```
+
+## Scene format in one minute
+
+A scene is JSON: editable **fields** an operator fills, plus a **layer
+stack** on a fixed 1920×1080 stage, with fade/slide/pop animations in and out.
+
+```json
+{
+  "id": "lower-third-basic",
+  "name": "Lower Third — Basic",
+  "kind": "lower-third",
+  "fields": [{ "key": "name", "label": "Name", "default": "Alex Rivera" }],
+  "layers": [
+    { "type": "rect",  "z": 2, "geometry": { "x": 94, "y": 880, "w": 520, "h": 120 },
+      "style": { "bg": "#0f172acc", "radius": 6 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 450 } } },
+    { "type": "text",  "z": 3, "geometry": { "x": 124, "y": 884, "w": 470, "h": 58 },
+      "style": { "size": 42, "color": "#ffffff", "weight": 700 },
+      "content": "{{name}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 550 } } }
+  ]
+}
+```
+
+Ticker scenes, full-frames and walls use the same document with `kind: "ticker"` +
+a `ticker` block (marquee bar) or more layers. Full spec:
+[docs/scene-format.md](docs/scene-format.md).
+
+## Driving it from code
+
+Everything the UIs do is plain REST/WS ([docs/api.md](docs/api.md)):
+
+```bash
+curl -s -X POST http://localhost:8000/api/take \
+  -H 'Content-Type: application/json' \
+  -d '{"sceneId":"lower-third-basic","data":{"name":"Ada Lovelace","title":"Engine Analyst"}}'
+curl -s -X POST http://localhost:8000/api/out
+```
+
+The WebSocket protocol pushes `{ type: "take", scene, data }`, `out` and
+`clear` to every connected overlay, so any client — newsroom system,
+scheduler, chat bot — can drive the same output.
+
+## Repository layout
+
+```
+packages/scene-format      scene schema, validator, examples
+apps/engine                playout server, REST/WS API, overlay host
+apps/studio                scene designer (no-build web app)
+apps/control               rundown & playout operator UI
+apps/newsroom              rundown store + engine publisher
+apps/mam                   media asset library
+apps/automation            scheduled takes
+docs/                      architecture, scene format, API, roadmap
+```
+
+## Status & roadmap
+
+v0.1 is a complete MVP of the graphics loop. See
+[docs/roadmap.md](docs/roadmap.md) for what's next: SQLite persistence,
+multi-channel output, SVG/list/clock layers, data-driven takes, a
+MOS-compatible gateway, WebRTC/WHIP output and more.
+
+## Contributing
+
+PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues
+are tagged `good first issue`; scene-format changes should always update the
+schema, validator and docs together.
+
+## License
+
+[MIT](LICENSE) — free for broadcast, streaming, education, anything.

@@ -4,15 +4,17 @@
   "kind": "ticker",
   "duration": 0,
   "fields": [
-    { "key": "headline", "label": "Headline", "type": "text", "default": "Markets close higher as tech stocks rally • Mild and sunny weekend ahead • Local team secures playoff spot" }
+    { "key": "headline", "label": "Ticker", "type": "textarea", "default": "Ukraine says it has destroyed a second strategic bridge in Russia's Kursk region • Chatswood to Sydenham rail line opens to passengers • Shares slide as rates rise again • Rain clears for a sunny weekend across the east coast" }
   ],
   "ticker": {
-    "height": 84,
-    "bg": "#b91c1c",
-    "textColor": "#ffffff",
-    "labelColor": "#ffffff",
+    "height": 72,
+    "bg": "#f4f6f9",
+    "textColor": "#0b2340",
     "label": "LIVE",
-    "size": 40,
-    "speed": 55
+    "labelColor": "#ffffff",
+    "labelBg": "#d21f2b",
+    "size": 34,
+    "weight": 600,
+    "speed": 90
   }
 }

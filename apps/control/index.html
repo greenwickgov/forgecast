@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ForgeCast Control</title>
+  <link rel="stylesheet" href="/control/style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">FC</span>
+      <span>ForgeCast <strong>Control</strong></span>
+    </div>
+    <div class="onair-badge" id="badge">—</div>
+    <div class="onair-info" id="onair-info">nothing on air</div>
+    <div class="spacer"></div>
+    <select id="add-scene"></select>
+    <button id="add-btn" class="ghost">+ Add to rundown</button>
+    <button id="load-newsroom" class="ghost" title="Load a rundown published by the newsroom connector">Load published</button>
+    <a class="ghost link" href="/studio">Open Studio</a>
+  </header>
+
+  <main>
+    <section class="left">
+      <h2>Rundown <span class="hint-inline">(stored locally in this browser)</span></h2>
+      <ul id="rundown"></ul>
+      <p class="hint" id="rundown-empty">Rundown is empty — add scenes above.</p>
+    </section>
+
+    <aside class="right">
+      <h2>Item fields</h2>
+      <div id="fields"><p class="hint">Select a rundown item.</p></div>
+      <h2>Transport</h2>
+      <div class="transport">
+        <button id="cue-btn" class="ghost">CUE</button>
+        <button id="take-btn" class="take">TAKE</button>
+        <button id="out-btn" class="out">OUT</button>
+        <button id="clear-btn" class="clear">CLEAR</button>
+      </div>
+      <div class="transport">
+        <button id="next-btn" class="ghost wide">NEXT ▶ (take next rundown item)</button>
+      </div>
+      <p class="hint" id="err"></p>
+    </aside>
+  </main>
+
+  <script src="/control/app.js"></script>
+</body>
+</html>

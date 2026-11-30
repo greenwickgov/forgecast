@@ -20,8 +20,10 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT || 8020);
-const MEDIA_DIR = path.join(__dirname, 'data', 'media');
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const MEDIA_DIR = path.join(__dirname, '..', 'data', 'media');
+// The web UI lives at apps/mam/public (a sibling of src/), so that it can be
+// committed without mixing static assets into server code.
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const MIME = {
   '.png': 'image/png',
@@ -63,8 +65,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/' || pathname === '/index.html') {
       const file = path.join(PUBLIC_DIR, 'index.html');
+      if (!fs.existsSync(file)) {
+        return json(res, 404, { error: 'MAM UI not found (apps/mam/public/index.html missing)' });
+      }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      fs.createReadStream(file).pipe(res);
+      const rs = fs.createReadStream(file);
+      rs.on('error', () => res.destroy());
+      rs.pipe(res);
       return;
     }
 
@@ -95,7 +102,9 @@ const server = http.createServer(async (req, res) => {
           'Content-Type': MIME[path.extname(name).toLowerCase()] || 'application/octet-stream',
           'Cache-Control': 'max-age=60',
         });
-        fs.createReadStream(file).pipe(res);
+        const rs = fs.createReadStream(file);
+        rs.on('error', () => res.destroy());
+        rs.pipe(res);
         return;
       }
 

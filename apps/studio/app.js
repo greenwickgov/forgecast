@@ -45,6 +45,11 @@ async function api(path, opts) {
 
 const TOKEN_RE = /\{\{\s*([\w.-]+)\s*\}\}/g;
 
+const pct = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
+};
+
 function sampleData(scene) {
   const d = {};
   (scene.fields || []).forEach((f) => {
@@ -58,7 +63,7 @@ function sampleData(scene) {
 function collectTokens(scene) {
   const keys = new Set();
   (scene.layers || []).forEach((l) => {
-    [l.content, l.text, l.src, l.style && l.style.label].forEach((v) => {
+    [l.content, l.text, l.src, l.value, l.style && l.style.label].forEach((v) => {
       if (typeof v === 'string') {
         [...v.matchAll(TOKEN_RE)].forEach((m) => keys.add(m[1]));
       }
@@ -466,8 +471,21 @@ function defaultLayer(type) {
       return { ...base, content: 'New text', style: { size: 44, weight: 700, color: '#ffffff', align: 'left', valign: 'center' }, anim };
     case 'rect':
       return { ...base, geometry: { x: 660, y: 380, w: 600, h: 320 }, style: { bg: '#1152a3', radius: 12 }, anim };
+    case 'ellipse':
+      return { ...base, geometry: { x: 660, y: 380, w: 320, h: 320 }, style: { bg: '#1152a3' }, anim };
     case 'image':
       return { ...base, geometry: { x: 660, y: 340, w: 600, h: 400 }, src: '', style: { fit: 'cover' }, anim };
+    case 'progress':
+      return {
+        ...base,
+        geometry: { x: 560, y: 440, w: 800, h: 120 },
+        value: 62,
+        style: {
+          label: '', trackBg: 'rgba(255,255,255,0.22)', fillBg: '#1152a3', color: '#ffffff',
+          size: 26, weight: 700, radius: 10, showPercent: true, barH: 40, gap: 10,
+        },
+        anim: { in: { type: 'fade', ms: 400 }, out: { type: 'fade', ms: 250 } },
+      };
     case 'clock':
       return {
         ...base,
@@ -494,8 +512,10 @@ function defaultLayer(type) {
 function addLayer(type, overrides = {}) {
   if (!state.scene) newFromTemplate(TEMPLATES[0]);
   pushUndo();
-  const layer = { ...defaultLayer(type), ...overrides };
-  if (overrides.geometry) layer.geometry = { ...defaultLayer(type).geometry, ...overrides.geometry };
+  const def = defaultLayer(type);
+  const layer = { ...def, ...overrides };
+  layer.style = { ...(def.style || {}), ...(overrides.style || {}) };
+  if (overrides.geometry) layer.geometry = { ...def.geometry, ...overrides.geometry };
   state.scene.layers.push(layer);
   state.selected = state.scene.layers.length - 1;
   markDirty();
@@ -542,9 +562,21 @@ function reorderLayer(i, j) {
 function shortLabel(l) {
   if (l.type === 'text') return (l.content || '').slice(0, 28) || 'text';
   if (l.type === 'ticker') return (l.text || '').slice(0, 28) || 'ticker';
-  if (l.type === 'image') return (l.src || '').replace(/^data:.*?,/, '').slice(0, 24) || 'image';
+  if (l.type === 'image') {
+    const src = l.src || '';
+    if (src.startsWith('data:')) {
+      const kind = (src.match(/^data:image\/([\w+]+)/) || [])[1] || 'image';
+      return `uploaded ${kind}`;
+    }
+    return src.slice(0, 28) || 'image';
+  }
   if (l.type === 'clock') return l.style && l.style.format === '12h' ? '12h clock' : '24h clock';
   if (l.type === 'rect') return (l.style && l.style.bg) || 'rect';
+  if (l.type === 'ellipse') return (l.style && l.style.bg) || 'ellipse';
+  if (l.type === 'progress') {
+    const label = (l.style && l.style.label) || '';
+    return `${Math.round(pct(l.value !== undefined ? l.value : l.style && l.style.value))}% ${label}`.trim();
+  }
   return '';
 }
 
@@ -641,7 +673,48 @@ function geomRows(l) {
     <div class="row c2">
       <label>Rotation °<input type="number" step="1" data-geo="rotation" value="${num(l.rotation)}" /></label>
       <label>Opacity<input type="number" min="0" max="1" step="0.05" data-prop="style.opacity" data-num value="${l.style && l.style.opacity !== undefined ? l.style.opacity : 1}" /></label>
+    </div>
+    ${alignRows()}`;
+}
+
+const SWATCHES = ['#1152a3', '#d21f2b', '#0d2b52', '#f4f6f9', '#fbbf24', '#10b981', '#111827', '#ffffff'];
+
+function swatchRow(path) {
+  return `<div class="swatch-row" title="Quick colors">${SWATCHES.map(
+    (c) => `<button type="button" class="swatch" style="background:${c}" data-swatch="${path}" data-color="${c}"></button>`,
+  ).join('')}</div>`;
+}
+
+function alignRows() {
+  return `
+    <div class="row c3">
+      <button type="button" class="mini" data-align="left">Left</button>
+      <button type="button" class="mini" data-align="center">Center</button>
+      <button type="button" class="mini" data-align="right">Right</button>
+    </div>
+    <div class="row c3">
+      <button type="button" class="mini" data-align="top">Top</button>
+      <button type="button" class="mini" data-align="middle">Middle</button>
+      <button type="button" class="mini" data-align="bottom">Bottom</button>
     </div>`;
+}
+
+function alignLayer(mode) {
+  const l = getLayer();
+  if (!l) return;
+  pushUndo();
+  const g = l.geometry;
+  if (mode === 'left') g.x = 0;
+  else if (mode === 'right') g.x = STAGE_W - g.w;
+  else if (mode === 'center') g.x = Math.round((STAGE_W - g.w) / 2);
+  else if (mode === 'top') g.y = 0;
+  else if (mode === 'bottom') g.y = STAGE_H - g.h;
+  else if (mode === 'middle') g.y = Math.round((STAGE_H - g.h) / 2);
+  markDirty();
+  liveUpdate(state.selected);
+  renderFrames();
+  renderInspector();
+  updateSelStatus();
 }
 
 function textStyleRows(l) {
@@ -765,12 +838,49 @@ function renderInspector() {
         <label>Fill<input type="color" data-prop="style.bg" value="${colorVal(s.bg, '#1152a3')}" /></label>
         <label>Radius<input type="number" data-prop="style.radius" data-num value="${num(s.radius)}" /></label>
       </div>
+      ${swatchRow('style.bg')}
       <div class="check" style="margin-top:10px">
         <input type="checkbox" data-prop="style.shadow" data-check ${s.shadow ? 'checked' : ''} /><span>Drop shadow</span>
       </div>`;
+  } else if (l.type === 'ellipse') {
+    specific = `
+      <label>Fill<input type="color" data-prop="style.bg" value="${colorVal(s.bg, '#1152a3')}" /></label>
+      ${swatchRow('style.bg')}
+      <div class="check" style="margin-top:10px">
+        <input type="checkbox" data-prop="style.shadow" data-check ${s.shadow ? 'checked' : ''} /><span>Drop shadow</span>
+      </div>`;
+  } else if (l.type === 'progress') {
+    specific = `
+      <div class="row c2">
+        <label>Value % <span class="hint-inline">— {{field}} allowed</span>
+          <input type="number" min="0" max="100" data-prop="value" data-num value="${num(l.value !== undefined ? l.value : s.value, 0)}" />
+        </label>
+        <label>Bar height px<input type="number" min="8" data-prop="style.barH" data-num value="${num(s.barH, 40)}" /></label>
+      </div>
+      <label>Label <span class="hint-inline">— left of the bar</span>
+        <input data-prop="style.label" value="${esc(s.label || '')}" />
+      </label>
+      ${fieldChips()}
+      <div class="row c2">
+        <label>Track color<input type="color" data-prop="style.trackBg" value="${colorVal(s.trackBg, '#334155')}" /></label>
+        <label>Fill color<input type="color" data-prop="style.fillBg" value="${colorVal(s.fillBg, '#1152a3')}" /></label>
+      </div>
+      ${swatchRow('style.fillBg')}
+      <div class="row c3">
+        <label>Text color<input type="color" data-prop="style.color" value="${colorVal(s.color, '#ffffff')}" /></label>
+        <label>Size<input type="number" data-prop="style.size" data-num value="${num(s.size, 26)}" /></label>
+        <label>Radius<input type="number" data-prop="style.radius" data-num value="${num(s.radius, 10)}" /></label>
+      </div>
+      <div class="check" style="margin-top:10px">
+        <input type="checkbox" data-prop="style.showPercent" data-check ${s.showPercent !== false ? 'checked' : ''} /><span>Show % on the right</span>
+      </div>
+      <p class="hint-inline">On air? Drive this bar from the Control room — no re-take needed.</p>`;
   } else if (l.type === 'image') {
     specific = `
       <label>Image URL or data URI<input data-prop="src" value="${esc(l.src || '')}" /></label>
+      <label>Upload from this computer
+        <input type="file" accept="image/*" id="img-file" />
+      </label>
       <div class="row c2">
         <label>Fit
           <select data-prop="style.fit">${optList([['cover', 'Cover'], ['contain', 'Contain'], ['fill', 'Stretch']], (s.fit || 'cover'))}</select>
@@ -892,6 +1002,11 @@ function handleInputEl(t) {
 document.addEventListener('input', (e) => handleInputEl(e.target));
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.id === 'img-file' && t.files && t.files[0]) {
+    replaceSelectedImage(t.files[0]);
+    t.value = '';
+    return;
+  }
   if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'color') handleInputEl(t);
 });
 
@@ -905,6 +1020,21 @@ $('#inspector').addEventListener('click', (e) => {
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus();
     }
+    return;
+  }
+  const al = e.target.closest('[data-align]');
+  if (al) {
+    alignLayer(al.dataset.align);
+    return;
+  }
+  const sw = e.target.closest('[data-swatch]');
+  if (sw && getLayer()) {
+    pushUndo('swatch');
+    setPath(getLayer(), sw.dataset.swatch, sw.dataset.color);
+    markDirty();
+    renderInspector();
+    renderLayerList();
+    scheduleRender();
     return;
   }
   if (e.target.closest('#dup-btn')) duplicateLayer(state.selected);
@@ -949,8 +1079,146 @@ $('#add-field').addEventListener('click', () => {
 
 // ----------------------------------------------------------------- palette
 
+const TEXT_PRESETS = {
+  heading: { content: 'Heading', style: { size: 72, weight: 800, color: '#ffffff' }, geometry: { x: 560, y: 300, w: 800, h: 110 } },
+  subheading: { content: 'Subheading', style: { size: 40, weight: 600, color: '#dbeafe' }, geometry: { x: 560, y: 430, w: 800, h: 70 } },
+  body: { content: 'Body text — the supporting line.', style: { size: 26, weight: 500, color: '#ffffff' }, geometry: { x: 560, y: 520, w: 800, h: 50 } },
+};
+
 $$('[data-add]').forEach((btn) => {
-  btn.addEventListener('click', () => addLayer(btn.dataset.add));
+  btn.addEventListener('click', () => {
+    const preset = TEXT_PRESETS[btn.dataset.preset];
+    addLayer(btn.dataset.add, preset ? clone(preset) : {});
+  });
+});
+
+// ------------------------------------------------------------- uploads
+
+const UPLOAD_KEY = 'forgecast.uploads';
+let uploads = [];
+try { uploads = JSON.parse(localStorage.getItem(UPLOAD_KEY) || '[]'); } catch { uploads = []; }
+if (!Array.isArray(uploads)) uploads = [];
+
+function saveUploads() {
+  try {
+    localStorage.setItem(UPLOAD_KEY, JSON.stringify(uploads));
+  } catch {
+    // storage full — drop the oldest upload until it fits
+    while (uploads.length > 1) {
+      uploads.shift();
+      try {
+        localStorage.setItem(UPLOAD_KEY, JSON.stringify(uploads));
+        break;
+      } catch { /* keep dropping */ }
+    }
+    if (uploads.length <= 1) {
+      try { localStorage.removeItem(UPLOAD_KEY); } catch { /* ignore */ }
+    }
+  }
+  renderUploads();
+}
+
+function renderUploads() {
+  const grid = $('#uploads-grid');
+  if (!grid) return;
+  $('#uploads-empty').style.display = uploads.length ? 'none' : '';
+  grid.innerHTML = uploads
+    .map((src, i) => `
+      <div class="upload-thumb" data-upload="${i}" title="Click to add to the canvas">
+        <img src="${src}" alt="upload ${i + 1}" draggable="false" />
+        <button class="rm" data-upload-rm="${i}" title="Remove from uploads">×</button>
+      </div>`)
+    .join('');
+}
+
+function addUpload(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return;
+  if (uploads.includes(dataUrl)) return;
+  uploads.push(dataUrl);
+  saveUploads();
+}
+
+function dataUrlFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error(`could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+function imageDims(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.width, h: img.height });
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+async function addImageToCanvas(dataUrl, dims) {
+  if (!dims) dims = await imageDims(dataUrl);
+  const scale = dims && dims.w ? Math.min(1, 720 / dims.w) : 1;
+  addLayer('image', {
+    src: dataUrl,
+    geometry: dims
+      ? { w: Math.round(dims.w * scale), h: Math.round(dims.h * scale) }
+      : undefined,
+  });
+}
+
+async function uploadFiles(files) {
+  const imgs = [...(files || [])].filter((f) => f.type && f.type.startsWith('image/'));
+  for (const file of imgs) {
+    try {
+      const url = await dataUrlFromFile(file);
+      await addImageToCanvas(url, null);
+      addUpload(url);
+    } catch (err) {
+      console.warn('upload failed:', err.message);
+    }
+  }
+}
+
+async function replaceSelectedImage(file) {
+  const l = getLayer();
+  if (!l || l.type !== 'image') return;
+  try {
+    const url = await dataUrlFromFile(file);
+    pushUndo();
+    l.src = url;
+    const dims = await imageDims(url);
+    if (dims) {
+      const scale = Math.min(1, 720 / dims.w);
+      l.geometry.w = Math.round(dims.w * scale);
+      l.geometry.h = Math.round(dims.h * scale);
+    }
+    markDirty();
+    scheduleRender();
+    renderFrames();
+    addUpload(url);
+  } catch (err) {
+    console.warn('replace failed:', err.message);
+  }
+}
+
+$('#upload-btn').addEventListener('click', () => $('#upload-input').click());
+$('#upload-input').addEventListener('change', (e) => {
+  uploadFiles(e.target.files);
+  e.target.value = ''; // allow re-picking the same file
+});
+
+$('#uploads-grid').addEventListener('click', (e) => {
+  const rm = e.target.closest('[data-upload-rm]');
+  if (rm) {
+    uploads.splice(Number(rm.dataset.uploadRm), 1);
+    saveUploads();
+    return;
+  }
+  const thumb = e.target.closest('[data-upload]');
+  if (!thumb) return;
+  const src = uploads[Number(thumb.dataset.upload)];
+  if (src) addImageToCanvas(src, null);
 });
 
 // image files dropped straight onto the canvas
@@ -958,21 +1226,7 @@ const viewportEl = $('#viewport');
 viewportEl.addEventListener('dragover', (e) => e.preventDefault());
 viewportEl.addEventListener('drop', (e) => {
   e.preventDefault();
-  const file = [...(e.dataTransfer.files || [])].find((f) => f.type.startsWith('image/'));
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 720 / img.width);
-      addLayer('image', {
-        src: reader.result,
-        geometry: { w: Math.round(img.width * scale), h: Math.round(img.height * scale) },
-      });
-    };
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
+  uploadFiles(e.dataTransfer.files || []);
 });
 
 // --------------------------------------------------------------- templates
@@ -1087,6 +1341,32 @@ function guestTitle(id) {
   };
 }
 
+function pollResults(id) {
+  return {
+    id,
+    name: 'Poll Results Panel',
+    kind: 'full-frame',
+    duration: 0,
+    fields: [
+      { key: 'question', label: 'Question', type: 'text', default: 'Should the voting age be lowered to 16?' },
+      { key: 'yesPct', label: 'Yes %', type: 'number', default: 62 },
+      { key: 'noPct', label: 'No %', type: 'number', default: 38 },
+      { key: 'responses', label: 'Meta line', type: 'text', default: '14,203 responses · updated live' },
+    ],
+    layers: [
+      L('rect', { x: 0, y: 0, w: 1920, h: 1080 }, { z: 1, anim: { in: { type: 'fade', ms: 300 }, out: { type: 'fade', ms: 250 } } }, { bg: '#0d2b52' }),
+      L('rect', { x: 0, y: 0, w: 1920, h: 10 }, { z: 2, anim: { in: { type: 'slide', dir: 'left', ms: 500 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b' }),
+      L('text', { x: 120, y: 96, w: 160, h: 58 }, { z: 3, content: 'LIVE', anim: { in: { type: 'pop', ms: 300, delay: 100 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b', color: '#ffffff', size: 25, weight: 800, align: 'center', valign: 'center', radius: 6, letterSpacing: 2 }),
+      L('clock', { x: 1640, y: 96, w: 160, h: 58 }, { z: 3, anim: { in: { type: 'pop', ms: 300, delay: 160 }, out: { type: 'fade', ms: 200 } } }, { bg: 'rgba(255,255,255,0.12)', color: '#ffffff', size: 29, weight: 700, align: 'center', radius: 6, format: '24h' }),
+      L('text', { x: 120, y: 190, w: 1680, h: 150 }, { z: 4, content: '{{question}}', anim: { in: { type: 'slide', dir: 'up', ms: 480, delay: 220 }, out: { type: 'fade', ms: 250 } } }, { size: 64, weight: 800, color: '#ffffff', valign: 'center' }),
+      L('text', { x: 124, y: 344, w: 1680, h: 44 }, { z: 4, content: '{{responses}}', anim: { in: { type: 'fade', ms: 400, delay: 360 }, out: { type: 'fade', ms: 250 } } }, { size: 26, weight: 500, color: '#9db8dc', valign: 'center' }),
+      L('progress', { x: 120, y: 470, w: 1680, h: 150 }, { z: 5, value: '{{yesPct}}', anim: { in: { type: 'slide', dir: 'up', ms: 460, delay: 420 }, out: { type: 'fade', ms: 250 } } }, { label: 'YES', trackBg: 'rgba(255,255,255,0.16)', fillBg: '#1152a3', color: '#ffffff', size: 28, weight: 800, radius: 10, showPercent: true, barH: 46, gap: 12 }),
+      L('progress', { x: 120, y: 650, w: 1680, h: 150 }, { z: 5, value: '{{noPct}}', anim: { in: { type: 'slide', dir: 'up', ms: 460, delay: 520 }, out: { type: 'fade', ms: 250 } } }, { label: 'NO', trackBg: 'rgba(255,255,255,0.16)', fillBg: '#d21f2b', color: '#ffffff', size: 28, weight: 800, radius: 10, showPercent: true, barH: 46, gap: 12 }),
+      L('text', { x: 120, y: 860, w: 1680, h: 40 }, { z: 6, content: 'Drag the sliders in the Control room to drive these bars live.', anim: { in: { type: 'fade', ms: 400, delay: 640 }, out: { type: 'fade', ms: 250 } } }, { size: 22, weight: 500, color: '#5f7ba6', valign: 'center' }),
+    ],
+  };
+}
+
 function blankCanvas(id) {
   return {
     id,
@@ -1106,6 +1386,7 @@ const TEMPLATES = [
   { id: 'two-line', name: 'Headline + Location', desc: 'Two-line strap with headline and uppercase location strip.', make: twoLineStrap, thumb: ['#0d2b52', '#1152a3', '#dbeafe'] },
   { id: 'full-frame', name: 'Full Screen Headline', desc: 'Full-frame breaking headline with LIVE chip and clock.', make: fullFrameHeadline, thumb: ['#0d2b52', '#d21f2b', '#ffffff'] },
   { id: 'guest', name: 'Guest Title', desc: 'Name + title lower third for interviews.', make: guestTitle, thumb: ['#1152a3', '#0d2b52', '#9db8dc'] },
+  { id: 'progress-poll', name: 'Poll Results Panel', desc: 'Live poll with animated YES/NO progress bars — drive the sliders from Control.', make: pollResults, thumb: ['#0d2b52', '#1152a3', '#d21f2b'] },
   { id: 'blank', name: 'Blank Canvas', desc: 'One text layer — build it your way.', make: blankCanvas, thumb: ['#101828', '#1c2a44', '#3b82f6'] },
 ];
 

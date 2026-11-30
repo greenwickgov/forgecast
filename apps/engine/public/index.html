@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ForgeCast Engine</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', 'Inter', Arial, sans-serif; background: #0b1120; color: #e2e8f0; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px; }
+    h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.5px; }
+    .sub { color: #94a3b8; margin-bottom: 32px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .card { background: #111a2e; border: 1px solid #1f2c47; border-radius: 12px; padding: 18px 20px; }
+    .card h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: #7dd3fc; }
+    .card .big { font-size: 22px; font-weight: 700; text-transform: uppercase; }
+    .card .small { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+    .status-clear { color: #4ade80; }
+    .status-cued { color: #fbbf24; }
+    .status-on_air { color: #f87171; }
+    .links a { display: block; padding: 12px 16px; background: #111a2e; border: 1px solid #1f2c47; border-radius: 10px; color: #7dd3fc; text-decoration: none; margin-bottom: 10px; font-weight: 600; }
+    .links a:hover { border-color: #38bdf8; }
+    code { background: #0f172acc; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ForgeCast Engine</h1>
+    <p class="sub">Open-source broadcast graphics suite — playout server</p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Playout</h3>
+        <div class="big" id="status">—</div>
+        <div class="small" id="onair">nothing on air</div>
+      </div>
+      <div class="card">
+        <h3>Scenes</h3>
+        <div class="big" id="scenes">—</div>
+        <div class="small">stored in <code>apps/engine/data/scenes.json</code></div>
+      </div>
+      <div class="card">
+        <h3>Overlay clients</h3>
+        <div class="big" id="clients">—</div>
+        <div class="small">connected browser sources</div>
+      </div>
+    </div>
+
+    <div class="links">
+      <a href="/studio">Scene Studio — design graphics</a>
+      <a href="/control">Control — rundown &amp; playout</a>
+      <a href="/overlay">Overlay — add as browser source</a>
+      <a href="/api/scenes">API — scene store</a>
+    </div>
+
+    <p class="sub" style="margin-top:28px">
+      Add <code>http://localhost:8000/overlay</code> as a browser source in OBS
+      or vMix to key these graphics over your program feed.
+    </p>
+  </div>
+
+  <script>
+    async function refresh() {
+      try {
+        const s = await (await fetch('/api/state')).json();
+        const el = document.getElementById('status');
+        el.textContent = s.status.replace('_', ' ');
+        el.className = 'big status-' + s.status;
+        document.getElementById('onair').textContent = s.onAir
+          ? `on air: ${s.onAir.sceneId}`
+          : (s.cued ? `cued: ${s.cued}` : 'nothing on air');
+        document.getElementById('clients').textContent = String(s.wsClients);
+        const scenes = await (await fetch('/api/scenes')).json();
+        document.getElementById('scenes').textContent = String(Object.keys(scenes).length);
+      } catch (err) { /* dashboard retries on next tick */ }
+    }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

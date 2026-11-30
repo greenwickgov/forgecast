@@ -24,6 +24,7 @@ const {
   validateScene,
   renderTemplate,
   normalizeScene,
+  applyPatches,
 } = require('@forgecast/scene-format');
 
 const PORT = Number(process.env.PORT || 8000);
@@ -73,6 +74,9 @@ function loadScenes() {
 const playout = new PlayoutState();
 let clearTimer = null;
 let rundown = { items: [], index: 0 }; // last rundown loaded via /api/rundown
+// Live-patched copy of the scene currently on air (progress values, text
+// fixes pushed via /api/patch). Reset on every take/clear/out.
+let onAirRuntime = null;
 
 function scheduleAutoOut(scene) {
   if (clearTimer) clearTimeout(clearTimer);
@@ -88,14 +92,38 @@ function doTake(sceneId, data) {
   // Pre-resolve text so docs stay honest about what was sent on air.
   playout.take(sceneId, data || {});
   scheduleAutoOut(scene);
+  onAirRuntime = JSON.parse(JSON.stringify(scene));
   broadcast({ type: 'take', scene: resolved, data: data || {} });
   return true;
+}
+
+/** Broadcast playout state plus the live-patched scene for late joiners. */
+function broadcastState() {
+  broadcast({ type: 'state', state: playout.toJSON(), onAirScene: onAirRuntime });
+}
+
+/**
+ * Live playout patch: nudge progress bar values (or fix text) on the scene
+ * that is on air, without re-taking it. Body: { sceneId?, patches: [...] }.
+ */
+function doPatch(sceneId, patches) {
+  if (!onAirRuntime) return { ok: false, status: 409, error: 'nothing on air' };
+  if (sceneId && sceneId !== onAirRuntime.id) {
+    return { ok: false, status: 409, error: `scene ${sceneId} is not on air` };
+  }
+  const result = applyPatches(onAirRuntime, patches);
+  if (!result.applied) return { ok: false, status: 400, error: 'no applicable patches' };
+  onAirRuntime = result.scene;
+  broadcast({ type: 'patch', sceneId: onAirRuntime.id, patches: Array.isArray(patches) ? patches : [] });
+  broadcastState();
+  return { ok: true, applied: result.applied, sceneId: onAirRuntime.id };
 }
 
 function doClear() {
   if (clearTimer) clearTimeout(clearTimer);
   clearTimer = null;
   playout.clear();
+  onAirRuntime = null;
   broadcast({ type: 'clear' });
 }
 
@@ -103,6 +131,7 @@ function doOut() {
   if (clearTimer) clearTimeout(clearTimer);
   clearTimer = null;
   playout.clear();
+  onAirRuntime = null;
   broadcast({ type: 'out' }); // overlay plays its out-transition
 }
 
@@ -248,6 +277,11 @@ async function handleApi(req, res, pathname) {
     doClear();
     return json(res, 200, playout.toJSON());
   }
+  if (pathname === '/api/patch' && method === 'POST') {
+    const body = await readJson(req);
+    const r = doPatch(body.sceneId, body.patches);
+    return r.ok ? json(res, 200, r) : json(res, r.status, { error: r.error });
+  }
 
   // ---- rundown (newsroom / control hand-off) ----
   if (pathname === '/api/rundown' && method === 'GET') {
@@ -322,14 +356,14 @@ server.on('upgrade', (req, socket, head) => {
         /* ignore malformed */
       }
     });
-    ws.send(JSON.stringify({ type: 'state', state: playout.toJSON() }));
+    ws.send(JSON.stringify({ type: 'state', state: playout.toJSON(), onAirScene: onAirRuntime }));
   });
 });
 
 // Start ---------------------------------------------------------------------
 
 loadScenes();
-playout.on('change', () => broadcast({ type: 'state', state: playout.toJSON() }));
+playout.on('change', () => broadcastState());
 
 if (require.main === module) {
   server.listen(PORT, () => {
@@ -343,4 +377,4 @@ if (require.main === module) {
 
 // Exported for tests and for embedding (renderTemplate re-exported so apps
 // can share one import).
-module.exports = { server, playout, doTake, doClear, doOut, renderTemplate };
+module.exports = { server, playout, doTake, doClear, doOut, doPatch, renderTemplate };

@@ -1,0 +1,44 @@
+services:
+  engine:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm install && node apps/engine/src/server.js"
+    ports:
+      - "8000:8000"
+
+  newsroom:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm install && node apps/newsroom/src/server.js"
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "8010:8010"
+    depends_on:
+      - engine
+
+  mam:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm install && node apps/mam/src/server.js"
+    ports:
+      - "8020:8020"
+
+  automation:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm install && node apps/automation/src/server.js"
+    environment:
+      ENGINE_URL: http://engine:8000
+    ports:
+      - "8030:8030"
+    depends_on:
+      - engine

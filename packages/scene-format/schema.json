@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://forgecast.dev/schemas/scene-0.1.json",
+  "$id": "https://forgecast.dev/schemas/scene-0.2.json",
   "title": "ForgeCast Scene",
   "description": "A broadcast graphic: editable fields plus a layer stack on a 1920x1080 stage.",
   "type": "object",
@@ -34,6 +34,7 @@
     },
     "ticker": {
       "type": "object",
+      "description": "Full-width bottom ticker config for legacy kind=ticker scenes.",
       "properties": {
         "height": { "type": "number" },
         "bg": { "type": "string" },
@@ -51,8 +52,10 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["rect", "text", "image"] },
+        "type": { "enum": ["rect", "text", "image", "clock", "ticker"] },
         "z": { "type": "number" },
+        "hidden": { "type": "boolean", "description": "Hidden layers are skipped by the renderer." },
+        "rotation": { "type": "number", "description": "Degrees clockwise, rotated around the layer center." },
         "geometry": {
           "type": "object",
           "properties": {
@@ -65,6 +68,7 @@
         "style": { "type": "object" },
         "content": { "type": "string", "description": "Text layers: supports {{field}} placeholders." },
         "src": { "type": "string", "description": "Image layers: URL, may contain {{field}} placeholders." },
+        "text": { "type": "string", "description": "Ticker layers: marquee text, supports {{field}} placeholders." },
         "anim": {
           "type": "object",
           "properties": {
@@ -79,7 +83,8 @@
       "properties": {
         "type": { "enum": ["none", "fade", "slide", "pop"] },
         "dir": { "enum": ["left", "right", "up", "down"] },
-        "ms": { "type": "number" }
+        "ms": { "type": "number" },
+        "delay": { "type": "number", "description": "Entrance delay in ms, for staggered builds (in phase only)." }
       }
     }
   }

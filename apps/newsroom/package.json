@@ -1,0 +1,10 @@
+{
+  "name": "@forgecast/newsroom",
+  "version": "0.1.0",
+  "description": "ForgeCast Newsroom Connector — rundown store that publishes rundowns to the engine",
+  "main": "src/server.js",
+  "license": "MIT",
+  "dependencies": {
+    "@forgecast/scene-format": "*"
+  }
+}

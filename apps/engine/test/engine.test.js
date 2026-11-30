@@ -7,6 +7,7 @@ const {
   validateScene,
   renderTemplate,
   normalizeScene,
+  applyPatches,
 } = require('@forgecast/scene-format');
 
 test('playout state: clear → cued → on_air → clear', () => {
@@ -103,6 +104,46 @@ test('validateScene accepts clock and ticker elements', () => {
   };
   const v = validateScene(scene);
   assert.deepEqual(v, { ok: true, errors: [] });
+});
+
+test('validateScene accepts ellipse and progress elements', () => {
+  const scene = {
+    id: 'x',
+    name: 'X',
+    layers: [
+      { type: 'ellipse', geometry: { x: 0, y: 0, w: 120, h: 120 }, style: { bg: '#d21f2b' } },
+      { type: 'progress', geometry: { x: 0, y: 400, w: 800, h: 120 }, value: 62, style: { label: 'YES' } },
+      { type: 'progress', geometry: { x: 0, y: 560, w: 800, h: 120 }, value: '{{noPct}}' },
+    ],
+  };
+  const v = validateScene(scene);
+  assert.deepEqual(v, { ok: true, errors: [] });
+});
+
+test('applyPatches updates progress values and text without mutating the input', () => {
+  const scene = {
+    id: 'x',
+    name: 'X',
+    layers: [
+      { type: 'text', geometry: { x: 0, y: 0, w: 100, h: 40 }, content: 'before' },
+      { type: 'progress', geometry: { x: 0, y: 40, w: 100, h: 40 }, value: 10, style: { fillBg: '#1152a3' } },
+    ],
+  };
+  const { scene: patched, applied } = applyPatches(scene, [
+    { index: 0, content: 'after' },
+    { index: 1, value: 250 },        // clamped to 100
+    { index: 1, style: { fillBg: '#d21f2b' } },
+    { index: 99, value: 5 },          // out of range, ignored
+    'garbage',                        // ignored
+  ]);
+  assert.equal(applied, 3);
+  assert.equal(patched.layers[0].content, 'after');
+  assert.equal(patched.layers[1].value, 100);
+  assert.equal(patched.layers[1].style.fillBg, '#d21f2b');
+  // original untouched
+  assert.equal(scene.layers[0].content, 'before');
+  assert.equal(scene.layers[1].value, 10);
+  assert.equal(scene.layers[1].style.fillBg, '#1152a3');
 });
 
 test('normalizeScene normalizes layer geometry, styles and anim delays', () => {

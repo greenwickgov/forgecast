@@ -107,13 +107,56 @@ main { flex: 1; display: flex; min-height: 0; }
 .center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ------------------------------------------------------------- palette */
-.palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .palette button {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 10px 4px; font-size: 17px; line-height: 1;
 }
 .palette button span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .palette button:hover span { color: var(--text); }
+.palette button#upload-btn:hover { border-color: var(--accent); }
+
+.preset-row { display: flex; gap: 6px; }
+.preset-row button { flex: 1; padding: 7px 4px; font-size: 12px; }
+
+/* ------------------------------------------------------------- uploads */
+.uploads-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.upload-thumb {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--panel-2);
+  aspect-ratio: 16 / 10;
+}
+.upload-thumb:hover { border-color: var(--accent); }
+.upload-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.upload-thumb .rm {
+  position: absolute;
+  top: 3px; right: 3px;
+  width: 20px; height: 20px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 6px;
+  background: rgba(6, 10, 20, 0.72);
+  border: 1px solid var(--line);
+  color: #fca5a5;
+  display: none;
+}
+.upload-thumb:hover .rm { display: block; }
+
+/* inspector extras */
+#inspector .swatch-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+#inspector .swatch {
+  width: 24px; height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+#inspector .swatch:hover { border-color: #60a5fa; transform: scale(1.08); }
+#inspector button.mini { padding: 6px 4px; font-size: 12px; }
 
 .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 8px 0; }
 .hint code { background: #0a1220; padding: 1px 5px; border-radius: 4px; color: #7dd3fc; }

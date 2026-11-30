@@ -155,6 +155,7 @@ $('#clear-btn').addEventListener('click', async () => {
 $('#next-btn').addEventListener('click', async () => {
   try {
     const s = await post('/api/next');
+    const item = rundown.find((it) => it.sceneId === s.onAir && s.onAir.sceneId) || null;
     if (s.onAir) {
       const idx = rundown.findIndex((it) => it.sceneId === s.onAir.sceneId);
       if (idx >= 0) { selected = idx; renderRundown(); renderFields(); }
@@ -196,6 +197,16 @@ $('#load-newsroom').addEventListener('click', async () => {
 
 // -------------------------------------------------------------------- state
 
+// Keep the 1920x1080 overlay iframe scaled into its 16:9 preview box.
+function fitPreview() {
+  const wrap = $('#preview-wrap');
+  const frame = $('#preview-frame');
+  if (!wrap || !frame) return;
+  const scale = wrap.clientWidth / 1920;
+  frame.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitPreview);
+
 async function pollState() {
   try {
     const s = await api('/api/state');
@@ -228,6 +239,7 @@ async function pollState() {
 
   renderRundown();
   renderFields();
+  fitPreview();
   pollState();
   setInterval(pollState, 1000);
 })();

@@ -91,3 +91,38 @@ test('normalizeScene fills defaults', () => {
   assert.deepEqual(s.fields, []);
   assert.deepEqual(s.layers, []);
 });
+
+test('validateScene accepts clock and ticker elements', () => {
+  const scene = {
+    id: 'x',
+    name: 'X',
+    layers: [
+      { type: 'clock', geometry: { x: 0, y: 0, w: 200, h: 60 }, style: { format: '24h' } },
+      { type: 'ticker', geometry: { x: 0, y: 1000, w: 1920, h: 80 }, text: '{{ticker}}' },
+    ],
+  };
+  const v = validateScene(scene);
+  assert.deepEqual(v, { ok: true, errors: [] });
+});
+
+test('normalizeScene normalizes layer geometry, styles and anim delays', () => {
+  const s = normalizeScene({
+    id: 'n',
+    name: 'N',
+    layers: [
+      {
+        type: 'text',
+        geometry: { x: '10', y: 20 },
+        anim: { in: { type: 'slide', dir: 'left', ms: '300', delay: 120 }, out: { type: 'bogus' } },
+      },
+    ],
+  });
+  const l = s.layers[0];
+  assert.deepEqual(l.geometry, { x: 10, y: 20, w: 480, h: 80 });
+  assert.equal(l.z, 1);
+  assert.deepEqual(l.style, {});
+  assert.equal(l.anim.in.ms, 300);
+  assert.equal(l.anim.in.delay, 120);
+  assert.equal(l.anim.out.type, 'fade'); // bogus type falls back safely
+  assert.equal(l.anim.out.delay, undefined); // out phase has no delay
+});

@@ -39,11 +39,25 @@
       <div class="palette">
         <button data-add="text" title="Add a text block">A<span>Text</span></button>
         <button data-add="rect" title="Add a shape / bar">▭<span>Shape</span></button>
+        <button data-add="ellipse" title="Add a circle / oval">◯<span>Ellipse</span></button>
         <button data-add="image" title="Add an image">▦<span>Image</span></button>
+        <button data-add="progress" title="Add a progress bar — drive it live from Control">▤<span>Bar</span></button>
         <button data-add="clock" title="Add a live clock">◷<span>Clock</span></button>
         <button data-add="ticker" title="Add a news ticker">≡<span>Ticker</span></button>
+        <button id="upload-btn" title="Upload images from this computer">⬆<span>Upload</span></button>
       </div>
-      <p class="hint">Tip: drop image files straight onto the canvas.</p>
+      <input type="file" id="upload-input" accept="image/*" multiple hidden />
+
+      <h2>Text presets</h2>
+      <div class="preset-row">
+        <button data-add="text" data-preset="heading">Heading</button>
+        <button data-add="text" data-preset="subheading">Subheading</button>
+        <button data-add="text" data-preset="body">Body</button>
+      </div>
+
+      <h2>Uploads <span class="hint-inline">kept in this browser</span></h2>
+      <div id="uploads-grid" class="uploads-grid"></div>
+      <p class="hint" id="uploads-empty">Drop image files onto the canvas or hit Upload — click a thumbnail to add it again.</p>
 
       <h2>Fields</h2>
       <p class="hint">Use <code>{{key}}</code> in any text — the Control room fills these on air.</p>

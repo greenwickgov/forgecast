@@ -12,11 +12,14 @@
  *     take/clear API, and buildScene() for the WYSIWYG editing canvas.
  *
  * Layer model (see docs/scene-format.md):
- *   rect   — a positioned box (backgrounds, bars, chips, frames)
- *   text   — a styled text block with {{field}} placeholders
- *   image  — a fitted image from a URL (may itself be a {{field}})
- *   clock  — a live station clock (24h/12h, optional seconds, optional TZ)
- *   ticker — a seamless marquee news ticker inside the layer bounds
+ *   rect     — a positioned box (backgrounds, bars, chips, frames)
+ *   ellipse  — a filled circle / oval
+ *   text     — a styled text block with {{field}} placeholders
+ *   image    — a fitted image from a URL (may itself be a {{field}})
+ *   clock    — a live station clock (24h/12h, optional seconds, optional TZ)
+ *   ticker   — a seamless marquee news ticker inside the layer bounds
+ *   progress — label + horizontal fill bar (polls, results, meters);
+ *              values can be nudged live via the engine's patch API
  * Every layer supports in/out animations (none/fade/slide/pop) with an
  * optional entrance delay for staggered builds, plus rotation.
  */
@@ -36,6 +39,12 @@
 .fc-image{width:100%;height:100%;overflow:hidden;border-radius:var(--fc-radius,0);box-shadow:var(--fc-shadow,none);}
 .fc-image img{width:100%;height:100%;object-fit:var(--fc-fit,cover);display:block;}
 .fc-ticker{width:100%;height:100%;display:flex;align-items:center;overflow:hidden;background:var(--fc-bg,#f4f6f9);border-radius:var(--fc-radius,0);box-shadow:var(--fc-shadow,none);}
+.fc-progress{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--fc-gap,10px);font-family:'Inter','Segoe UI',Arial,sans-serif;}
+.fc-progress-head{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fc-size,26px);font-weight:var(--fc-weight,700);color:var(--fc-color,#ffffff);letter-spacing:1px;}
+.fc-progress-head .fc-progress-label{text-transform:uppercase;}
+.fc-progress-track{width:100%;flex:1 1 auto;min-height:0;background:var(--fc-track,rgba(255,255,255,.22));border-radius:var(--fc-radius,8px);overflow:hidden;}
+.fc-progress-track.fixed{flex:0 0 auto;height:var(--fc-barh,40px);}
+.fc-progress-fill{height:100%;width:var(--fc-val,0%);background:var(--fc-fillbg,#1152a3);border-radius:inherit;transition:width .45s cubic-bezier(.3,.7,.3,1);will-change:width;}
 .fc-ticker-label{flex:none;padding:0 26px;font-family:'Inter','Segoe UI',Arial,sans-serif;font-weight:800;letter-spacing:1.5px;white-space:nowrap;}
 .fc-marquee{flex:1;overflow:hidden;position:relative;height:100%;}
 .fc-marquee-inner{position:absolute;left:0;top:50%;display:flex;will-change:transform;animation:fc-marquee linear infinite;}
@@ -57,7 +66,7 @@
 
   let stage = null;
   let host = null;
-  let current = null;    // { scene, data, root }
+  let current = null;    // { scene, data, root, layerEls }
   let clearSeq = 0;      // guards late removal against newer takes
 
   // Live elements (clocks, tickers, auto-fit texts) registered per rendered root.
@@ -136,6 +145,11 @@
     return String(n).padStart(2, '0');
   }
 
+  function clampPct(n) {
+    const v = Number(n);
+    return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+  }
+
   function clockText(opts) {
     const now = new Date();
     let d = now;
@@ -200,6 +214,7 @@
       inner.appendChild(span);
     }
     liveTickers.add(t);
+    inner.__t = t; // lets live patches re-text the marquee
     // measure once it is in the DOM
     requestAnimationFrame(() => measureTicker(t));
     return { inner, t };
@@ -232,14 +247,69 @@
       if (s.bg) inner.style.setProperty('--fc-bg', s.bg);
       inner.style.setProperty('--fc-radius', px(s.radius, 0));
       if (s.shadow) inner.style.setProperty('--fc-shadow', '0 6px 24px rgba(0,0,0,.35)');
+    } else if (layer.type === 'ellipse') {
+      inner.classList.add('fc-rect');
+      if (s.bg) inner.style.setProperty('--fc-bg', s.bg);
+      inner.style.setProperty('--fc-radius', '50%');
+      if (s.shadow) inner.style.setProperty('--fc-shadow', '0 6px 24px rgba(0,0,0,.35)');
     } else if (layer.type === 'text') {
       inner.classList.add('fc-text');
       applyTextVars(inner, s);
       inner.textContent = resolve(layer.content || '', data);
+      el.__txt = inner; // live text patches
       if (s.fitText !== false) {
         fitTexts.add(inner);
         requestAnimationFrame(() => fitText(inner));
       }
+    } else if (layer.type === 'progress') {
+      const rawVal = layer.value !== undefined ? layer.value : s.value;
+      const target = clampPct(typeof rawVal === 'string' ? resolve(rawVal, data) : Number(rawVal));
+      inner.classList.add('fc-progress');
+      inner.style.setProperty('--fc-size', px(s.size, 26));
+      inner.style.setProperty('--fc-weight', String(s.weight || 700));
+      inner.style.setProperty('--fc-color', s.color || '#ffffff');
+      inner.style.setProperty('--fc-track', s.trackBg || 'rgba(255,255,255,0.22)');
+      inner.style.setProperty('--fc-fillbg', s.fillBg || '#1152a3');
+      inner.style.setProperty('--fc-radius', px(s.radius, 8));
+      inner.style.setProperty('--fc-gap', px(s.gap, 10));
+      if (s.label || s.showPercent !== false) {
+        const head = document.createElement('div');
+        head.className = 'fc-progress-head';
+        if (s.label) {
+          const lab = document.createElement('span');
+          lab.className = 'fc-progress-label';
+          lab.style.color = s.labelColor || s.color || '#ffffff';
+          lab.textContent = resolve(s.label, data);
+          head.appendChild(lab);
+        }
+        if (s.showPercent !== false) {
+          const pct = document.createElement('span');
+          pct.className = 'fc-progress-pct';
+          head.appendChild(pct);
+          el.__pct = pct;
+        }
+        inner.appendChild(head);
+      }
+      const track = document.createElement('div');
+      track.className = 'fc-progress-track' + (s.barH !== undefined && s.barH !== '' ? ' fixed' : '');
+      if (s.barH !== undefined && s.barH !== '') {
+        inner.style.setProperty('--fc-barh', px(s.barH, 40));
+      }
+      const fill = document.createElement('div');
+      fill.className = 'fc-progress-fill';
+      fill.style.setProperty('--fc-val', '0%');
+      track.appendChild(fill);
+      inner.appendChild(track);
+      el.__fill = fill;
+      // animate the fill after the layer lands on stage
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (el.isConnected && el.__fill) {
+            el.__fill.style.setProperty('--fc-val', target + '%');
+          }
+        });
+      });
+      if (el.__pct) el.__pct.textContent = Math.round(target) + '%';
     } else if (layer.type === 'image') {
       inner.classList.add('fc-image');
       if (s.fit) inner.style.setProperty('--fc-fit', s.fit);
@@ -285,6 +355,7 @@
       inner.style.setProperty('--fc-weight', String(s.weight || 600));
       inner.style.setProperty('--fc-gap', px(s.gap, 80));
       const { inner: mq } = buildMarquee(layer.text || s.text || '', s, data);
+      el.__mq = mq; // live text patches re-text the marquee
       track.appendChild(mq);
       inner.appendChild(track);
     }
@@ -396,13 +467,52 @@
     if (!scene || typeof scene !== 'object') return 0;
     removeCurrent(0); // hard replace: on-air reliability beats cross-fades
     const root = buildScene(scene, data || {});
-    current = { scene, data: data || {}, root };
+    current = { scene, data: data || {}, root, layerEls: [...root.children] };
     stage.appendChild(root);
     let maxMs = 0;
     root.querySelectorAll('.fc-layer').forEach((el) => {
       maxMs = Math.max(maxMs, applyAnim(el, el.__anim, 'in'));
     });
     return maxMs;
+  }
+
+  /**
+   * Live playout patch — nudge progress values or swap text on air without
+   * re-taking. `sceneId` guards against stale patches from a previous scene.
+   */
+  function applyPatch(sceneId, patches) {
+    if (!current || !current.scene) return;
+    if (sceneId && current.scene.id && sceneId !== current.scene.id) return;
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || typeof p !== 'object') return;
+      const i = Number(p.index);
+      if (!Number.isInteger(i)) return;
+      const layer = (current.scene.layers || [])[i];
+      const el = current.layerEls[i];
+      if (!layer || !el) return;
+      if (p.value !== undefined && layer.type === 'progress') {
+        const v = clampPct(p.value);
+        layer.value = v;
+        if (el.__fill) el.__fill.style.setProperty('--fc-val', v + '%');
+        if (el.__pct) el.__pct.textContent = Math.round(v) + '%';
+      }
+      if (typeof p.content === 'string' && layer.type === 'text') {
+        layer.content = p.content;
+        if (el.__txt) {
+          el.__txt.textContent = p.content;
+          fitText(el.__txt);
+        }
+      }
+      if (typeof p.text === 'string' && layer.type === 'ticker') {
+        layer.text = p.text;
+        if (el.__mq && el.__mq.__t) {
+          const t = el.__mq.__t;
+          t.text = p.text;
+          [...el.__mq.children].forEach((span) => { span.textContent = p.text; });
+          measureTicker(t);
+        }
+      }
+    });
   }
 
   function removeCurrent(mode) {
@@ -434,7 +544,7 @@
   }
 
   const ForgeCast = {
-    mount, take, clear, out, buildScene, resolve,
+    mount, take, clear, out, buildScene, resolve, applyPatch,
     isOnAir: () => !!current,
     STAGE_W, STAGE_H,
   };
@@ -461,10 +571,16 @@
         if (m.type === 'take') ForgeCast.take(m.scene, m.data);
         else if (m.type === 'out') ForgeCast.out();
         else if (m.type === 'clear') ForgeCast.clear(0);
+        else if (m.type === 'patch') ForgeCast.applyPatch(m.sceneId, m.patches);
         else if (m.type === 'state' && m.state && m.state.status === 'on_air' && m.state.onAir) {
           // Late-joining browser source (OBS reconnect, page refresh):
-          // restore whatever the engine currently has on air.
+          // restore whatever the engine currently has on air. The engine
+          // includes the live-patched scene when it can.
           if (ForgeCast.isOnAir()) return;
+          if (m.onAirScene) {
+            ForgeCast.take(m.onAirScene, m.state.onAir.data || {});
+            return;
+          }
           fetch(`/api/scenes/${encodeURIComponent(m.state.onAir.sceneId)}`)
             .then((r) => (r.ok ? r.json() : null))
             .then((scene) => {

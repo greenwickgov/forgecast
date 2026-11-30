@@ -1,0 +1,41 @@
+# ForgeCast CI
+#
+# GitHub only accepts this file under `.github/workflows/`. Copy it there to
+# enable tests on every push and pull request:
+#
+#   mkdir -p .github/workflows && cp docs/ci-workflow.yml .github/workflows/ci.yml
+#
+# It runs the unit-test suite (Node 18/20/22) and a smoke-start of the engine.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install workspace dependencies
+        run: npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Smoke-start the engine
+        run: |
+          node apps/engine/src/server.js &
+          sleep 2
+          curl -fsS http://localhost:8000/api/health
+          curl -fsS http://localhost:8000/api/scenes | grep -q lower-third-basic
+          curl -fsS -X POST http://localhost:8000/api/take \
+            -H 'Content-Type: application/json' \
+            -d '{"sceneId":"lower-third-basic","data":{"name":"CI","title":"smoke test"}}'
+          curl -fsS http://localhost:8000/api/state | grep -q on_air

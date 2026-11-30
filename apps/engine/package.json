@@ -1,0 +1,11 @@
+{
+  "name": "@forgecast/engine",
+  "version": "0.1.0",
+  "description": "ForgeCast Engine — playout server, REST/WS control API and on-air overlay host",
+  "main": "src/server.js",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0",
+    "@forgecast/scene-format": "*"
+  }
+}

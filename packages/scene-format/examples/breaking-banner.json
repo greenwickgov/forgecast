@@ -1,0 +1,53 @@
+{
+  "id": "breaking-banner",
+  "name": "Breaking News Banner",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "Emergency crews contain grassfires north of Melbourne" },
+    { "key": "sub", "label": "Sub-line", "type": "text", "default": "Residents advised to monitor conditions" },
+    { "key": "ticker", "label": "Ticker", "type": "textarea", "default": "Fire crews win control of grassfires north of Melbourne • Shares slide as rates rise again • Navy rescue: 12 crew winched to safety" }
+  ],
+  "layers": [
+    {
+      "type": "text", "z": 1,
+      "geometry": { "x": 60, "y": 830, "w": 320, "h": 110 },
+      "style": { "bg": "#d21f2b", "color": "#ffffff", "size": 38, "weight": 900, "align": "center", "valign": "center", "uppercase": true, "letterSpacing": 2.5, "radius": 8, "shadow": true },
+      "content": "BREAKING",
+      "anim": { "in": { "type": "pop", "ms": 340 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 396, "y": 830, "w": 1120, "h": 110 },
+      "style": { "bg": "rgba(13,43,82,0.95)", "radius": 8, "shadow": true },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 80 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 428, "y": 838, "w": 1060, "h": 60 },
+      "style": { "size": 38, "weight": 800, "color": "#ffffff", "valign": "center", "nowrap": true },
+      "content": "{{headline}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 460, "delay": 200 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 428, "y": 898, "w": 1060, "h": 36 },
+      "style": { "size": 25, "weight": 500, "color": "#c9d8ee", "valign": "center", "nowrap": true },
+      "content": "{{sub}}",
+      "anim": { "in": { "type": "fade", "ms": 400, "delay": 320 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "clock", "z": 4,
+      "geometry": { "x": 1532, "y": 830, "w": 220, "h": 110 },
+      "style": { "bg": "#d21f2b", "color": "#ffffff", "size": 44, "weight": 800, "align": "center", "radius": 8, "format": "24h" },
+      "anim": { "in": { "type": "pop", "ms": 340, "delay": 380 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "ticker", "z": 5,
+      "geometry": { "x": 0, "y": 1024, "w": 1920, "h": 56 },
+      "style": { "bg": "#f4f6f9", "textColor": "#0b2340", "size": 28, "weight": 600, "speed": 75, "gap": 90, "label": "LIVE", "labelBg": "#d21f2b", "labelColor": "#ffffff" },
+      "text": "{{ticker}}",
+      "anim": { "in": { "type": "slide", "dir": "up", "ms": 420, "delay": 460 }, "out": { "type": "fade", "ms": 250 } }
+    }
+  ]
+}

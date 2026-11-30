@@ -25,7 +25,8 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT || 8010);
 const ENGINE_URL = process.env.ENGINE_URL || 'http://localhost:8000';
-const DATA_FILE = path.join(__dirname, 'data', 'rundowns.json');
+// Runtime data lives in apps/newsroom/data (gitignored), not inside src/.
+const DATA_FILE = path.join(__dirname, '..', 'data', 'rundowns.json');
 
 let rundowns = [];
 

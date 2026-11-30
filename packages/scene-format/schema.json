@@ -52,7 +52,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["rect", "text", "image", "clock", "ticker"] },
+        "type": { "enum": ["rect", "ellipse", "text", "image", "clock", "ticker", "progress"] },
         "z": { "type": "number" },
         "hidden": { "type": "boolean", "description": "Hidden layers are skipped by the renderer." },
         "rotation": { "type": "number", "description": "Degrees clockwise, rotated around the layer center." },
@@ -69,6 +69,10 @@
         "content": { "type": "string", "description": "Text layers: supports {{field}} placeholders." },
         "src": { "type": "string", "description": "Image layers: URL, may contain {{field}} placeholders." },
         "text": { "type": "string", "description": "Ticker layers: marquee text, supports {{field}} placeholders." },
+        "value": {
+          "type": ["number", "string"],
+          "description": "Progress layers: fill percentage 0-100; numbers or {{field}} placeholders. Live-updatable via the patch API."
+        },
         "anim": {
           "type": "object",
           "properties": {

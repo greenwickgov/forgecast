@@ -8,11 +8,14 @@
  * the renderer draws on a fixed 1920x1080 stage.
  *
  * Layer types:
- *   rect   — a positioned box (backgrounds, bars, chips, frames)
- *   text   — a text block with {{field}} placeholders and full styling
- *   image  — a fitted image from a URL (may itself be a {{field}})
- *   clock  — a live station clock (HH:MM, optional seconds / 12h / TZ)
- *   ticker — a marquee news ticker inside the layer bounds
+ *   rect     — a positioned box (backgrounds, bars, chips, frames)
+ *   ellipse  — a filled circle / oval
+ *   text     — a text block with {{field}} placeholders and full styling
+ *   image    — a fitted image from a URL (may itself be a {{field}})
+ *   clock    — a live station clock (HH:MM, optional seconds / 12h / TZ)
+ *   ticker   — a marquee news ticker inside the layer bounds
+ *   progress — a label + horizontal bar (polls, results, meters); its value
+ *              can be updated live on air through the engine's patch API
  *
  * Every layer supports in/out animations (none, fade, slide, pop) with an
  * optional entrance delay for staggered broadcast-style builds.
@@ -22,7 +25,7 @@
  */
 
 const KINDS = ['lower-third', 'full-frame', 'ticker', 'wall'];
-const LAYER_TYPES = ['rect', 'text', 'image', 'clock', 'ticker'];
+const LAYER_TYPES = ['rect', 'ellipse', 'text', 'image', 'clock', 'ticker', 'progress'];
 const ANIM_TYPES = ['none', 'fade', 'slide', 'pop'];
 const ANIM_DIRS = ['left', 'right', 'up', 'down'];
 
@@ -145,6 +148,41 @@ function normalizeLayer(layer) {
 }
 
 /**
+ * Apply live playout patches to a scene copy. Used by the engine when the
+ * operator nudges progress values / text on air without re-taking.
+ *
+ * A patch is `{ index, value?, content?, text? }` where `index` is the
+ * position in `scene.layers`. Returns `{ scene, applied }` with a shallow
+ * copy — the input scene is never mutated.
+ */
+function applyPatches(scene, patches) {
+  const out = { ...scene, layers: (scene.layers || []).map((l) => ({ ...l, style: { ...(l.style || {}) } })) };
+  let applied = 0;
+  (Array.isArray(patches) ? patches : []).forEach((p) => {
+    if (!isPlainObject(p)) return;
+    const i = Number(p.index);
+    if (!Number.isInteger(i) || i < 0 || i >= out.layers.length) return;
+    const l = out.layers[i];
+    let touched = false;
+    if (p.value !== undefined) {
+      const v = Number(p.value);
+      if (Number.isFinite(v)) {
+        l.value = Math.min(100, Math.max(0, v));
+        touched = true;
+      }
+    }
+    if (typeof p.content === 'string') { l.content = p.content; touched = true; }
+    if (typeof p.text === 'string') { l.text = p.text; touched = true; }
+    if (isPlainObject(p.style)) {
+      Object.assign(l.style, p.style);
+      touched = true;
+    }
+    if (touched) applied += 1;
+  });
+  return { scene: out, applied };
+}
+
+/**
  * Fill in defaults and normalize numeric fields so downstream code can
  * rely on a stable shape.
  */
@@ -169,4 +207,5 @@ module.exports = {
   renderTemplate,
   normalizeScene,
   normalizeLayer,
+  applyPatches,
 };

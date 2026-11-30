@@ -16,6 +16,7 @@
 | POST   | `/api/take`         | `{ sceneId, data? }` — put it on air now. |
 | POST   | `/api/out`          | Play out-transition animations. |
 | POST   | `/api/clear`        | Remove the graphic immediately. |
+| POST   | `/api/patch`        | `{ sceneId?, patches }` — live-edit the scene on air (progress `value`, text `content`/`text`). No re-take. |
 | GET    | `/api/rundown`      | Rundown currently loaded in the engine. |
 | POST   | `/api/rundown`      | `{ items: [{ sceneId, data }] }` — load a rundown. |
 | POST   | `/api/next`         | Take the next rundown item. |
@@ -27,13 +28,14 @@ Validation errors return `400 { errors: [...] }` from the scene store.
 
 Server → clients:
 
-| Message | Payload | Notes |
-| ------- | ------- | ----- |
-| `state` | `{ status, cued, onAir }` | On connect and on every transition. |
-| `take`  | `{ scene, data }` | Overlay renders the scene with resolved data. |
-| `out`   | — | Overlay plays out-animations, then removes the graphic. |
-| `clear` | — | Overlay removes the graphic instantly. |
-| `peers` | `{ count }` | Connection bookkeeping. |
+| Message  | Payload | Notes |
+| -------- | ------- | ----- |
+| `state`  | `{ status, cued, onAir, onAirScene? }` | On connect and on every transition; `onAirScene` is the live-patched scene for late joiners. |
+| `take`   | `{ scene, data }` | Overlay renders the scene with resolved data. |
+| `patch`  | `{ sceneId, patches }` | Overlay applies progress/text changes in place. |
+| `out`    | — | Overlay plays out-animations, then removes the graphic. |
+| `clear`  | — | Overlay removes the graphic instantly. |
+| `peers`  | `{ count }` | Connection bookkeeping. |
 
 Clients may send `{ type: "hello", client: "overlay" }`; other messages are
 ignored.
@@ -45,6 +47,9 @@ curl -s http://localhost:8000/api/scenes | jq keys
 curl -s -X POST http://localhost:8000/api/take \
   -H 'Content-Type: application/json' \
   -d '{"sceneId":"lower-third-basic","data":{"name":"Ada Lovelace","title":"Analyst Engines"}}'
+curl -s -X POST http://localhost:8000/api/patch \
+  -H 'Content-Type: application/json' \
+  -d '{"patches":[{"index":0,"content":"Breaking: Ada Lovelace named CEO"}]}'
 curl -s -X POST http://localhost:8000/api/out
 ```
 

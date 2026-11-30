@@ -1,0 +1,7 @@
+{
+  "name": "@forgecast/automation",
+  "version": "0.1.0",
+  "description": "ForgeCast Automation — time and interval driven playout triggers",
+  "main": "src/server.js",
+  "license": "MIT"
+}

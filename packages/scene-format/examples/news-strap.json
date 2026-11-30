@@ -1,0 +1,52 @@
+{
+  "id": "news-strap",
+  "name": "News Headline Strap",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "Line between Chatswood and Sydenham now open to passengers" },
+    { "key": "brand", "label": "Brand", "type": "text", "default": "ABC NEWS" },
+    { "key": "ticker", "label": "Ticker", "type": "textarea", "default": "Ukraine says it has destroyed a second strategic bridge in Russia's Kursk region • Rail line opens after year-long upgrade • Smith named captain for the summer Test series" }
+  ],
+  "layers": [
+    {
+      "type": "rect", "z": 1,
+      "geometry": { "x": 60, "y": 866, "w": 16, "h": 84 },
+      "style": { "bg": "#1152a3", "radius": 8 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 360 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 60, "y": 866, "w": 1178, "h": 84 },
+      "style": { "bg": "rgba(255,255,255,0.97)", "radius": 8, "shadow": true },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 60 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 104, "y": 866, "w": 1100, "h": 84 },
+      "style": { "size": 40, "weight": 800, "color": "#0b2340", "padX": 20, "valign": "center", "nowrap": true },
+      "content": "{{headline}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 480, "delay": 180 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 4,
+      "geometry": { "x": 1254, "y": 866, "w": 200, "h": 84 },
+      "style": { "bg": "#1152a3", "color": "#ffffff", "size": 24, "weight": 800, "align": "center", "valign": "center", "uppercase": true, "letterSpacing": 1.5, "radius": 8 },
+      "content": "{{brand}}",
+      "anim": { "in": { "type": "pop", "ms": 320, "delay": 360 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "clock", "z": 4,
+      "geometry": { "x": 1254, "y": 958, "w": 200, "h": 56 },
+      "style": { "bg": "#1152a3", "color": "#ffffff", "size": 30, "weight": 700, "align": "center", "radius": 8, "padX": 14, "padY": 8, "format": "24h" },
+      "anim": { "in": { "type": "pop", "ms": 320, "delay": 440 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "ticker", "z": 5,
+      "geometry": { "x": 0, "y": 1024, "w": 1920, "h": 56 },
+      "style": { "bg": "#f4f6f9", "textColor": "#0b2340", "size": 28, "weight": 600, "speed": 75, "gap": 90 },
+      "text": "{{ticker}}",
+      "anim": { "in": { "type": "slide", "dir": "up", "ms": 420, "delay": 500 }, "out": { "type": "fade", "ms": 250 } }
+    }
+  ]
+}

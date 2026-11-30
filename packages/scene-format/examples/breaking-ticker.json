@@ -1,0 +1,18 @@
+{
+  "id": "breaking-ticker",
+  "name": "Breaking News Ticker",
+  "kind": "ticker",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "Markets close higher as tech stocks rally • Mild and sunny weekend ahead • Local team secures playoff spot" }
+  ],
+  "ticker": {
+    "height": 84,
+    "bg": "#b91c1c",
+    "textColor": "#ffffff",
+    "labelColor": "#ffffff",
+    "label": "LIVE",
+    "size": 40,
+    "speed": 55
+  }
+}

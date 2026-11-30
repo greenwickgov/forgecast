@@ -67,9 +67,12 @@ goes on air. It:
 
 - injects its own stylesheet (stage, layers, keyframes) — no external CSS;
 - scales a fixed 1920×1080 stage to any window with a CSS transform;
-- supports rect / text / image layers, `{{field}}` substitution, and
-  fade / slide / pop animations with direction and duration;
-- implements ticker scenes as a bottom marquee bar with a label badge.
+- supports rect / text / image / clock / ticker layers, `{{field}}`
+  substitution, rotation and opacity, and fade / slide / pop animations
+  with direction, duration and staggered entrance delays;
+- auto-shrinks text to fit its box, like a real CG does;
+- implements ticker scenes as a bottom marquee bar with a label badge, and
+  ticker **layers** as marquees anywhere on the stage.
 
 ## Extending
 
@@ -79,9 +82,3 @@ goes on air. It:
   intact and add a new consumer — the engine does not need to know.
 - Persistent databases: `loadScenes`/`saveScenes` in the engine are the only
   storage seam; swap in SQLite or Postgres behind the same API.
-
-## CI workflow
-
-The GitHub Actions workflow lives at `docs/ci-workflow.yml`. Copy it to
-`.github/workflows/ci.yml` to enable tests (Node 18/20/22) and an engine
-smoke check on every push and pull request.

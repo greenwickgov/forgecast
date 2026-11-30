@@ -1,0 +1,7 @@
+{
+  "name": "@forgecast/mam",
+  "version": "0.1.0",
+  "description": "ForgeCast MAM — minimal media asset library (upload, browse, serve)",
+  "main": "src/server.js",
+  "license": "MIT"
+}

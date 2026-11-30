@@ -6,50 +6,87 @@
   <link rel="stylesheet" href="/studio/style.css" />
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <div class="brand">
       <span class="logo">FC</span>
       <span>ForgeCast <strong>Studio</strong></span>
     </div>
+
+    <input id="scene-name" class="scene-name" placeholder="Scene name" />
+
     <div class="actions">
-      <select id="scene-select"><option value="">— load saved scene —</option></select>
-      <button id="new-btn" class="ghost">New</button>
+      <button id="templates-btn" class="ghost">Templates</button>
+      <button id="undo-btn" class="icon ghost" title="Undo (Ctrl+Z)">↩</button>
+      <button id="redo-btn" class="icon ghost" title="Redo (Ctrl+Shift+Z)">↪</button>
+      <select id="zoom-select" title="Zoom">
+        <option value="fit">Fit</option>
+        <option value="0.25">25%</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+      </select>
+      <button id="preview-take" class="ghost" title="Play the entrance animation">Preview In</button>
+      <button id="preview-out" class="ghost" title="Play the exit animation">Preview Out</button>
       <button id="save-btn" class="primary">Save</button>
-      <button id="preview-take" class="ghost">Preview In</button>
-      <button id="preview-clear" class="ghost">Preview Out</button>
-      <a class="ghost link" href="/control">Open Control</a>
+      <a class="ghost link" href="/control">Control</a>
     </div>
     <div id="save-status" class="save-status"></div>
   </header>
 
   <main>
-    <aside class="left">
-      <h2>Layers</h2>
-      <ul id="layer-list"></ul>
-      <div class="add-row">
-        <button data-add="text">+ Text</button>
-        <button data-add="rect">+ Rect</button>
-        <button data-add="image">+ Image</button>
+    <aside class="sidebar left">
+      <h2>Elements</h2>
+      <div class="palette">
+        <button data-add="text" title="Add a text block">A<span>Text</span></button>
+        <button data-add="rect" title="Add a shape / bar">▭<span>Shape</span></button>
+        <button data-add="image" title="Add an image">▦<span>Image</span></button>
+        <button data-add="clock" title="Add a live clock">◷<span>Clock</span></button>
+        <button data-add="ticker" title="Add a news ticker">≡<span>Ticker</span></button>
       </div>
+      <p class="hint">Tip: drop image files straight onto the canvas.</p>
+
       <h2>Fields</h2>
+      <p class="hint">Use <code>{{key}}</code> in any text — the Control room fills these on air.</p>
       <div id="fields-editor"></div>
       <button id="add-field" class="ghost wide">+ Field</button>
     </aside>
 
     <section class="center">
-      <div class="stage-frame">
-        <div id="preview"></div>
+      <div class="canvas-viewport" id="viewport">
+        <div class="canvas-box" id="canvas-box">
+          <div class="canvas" id="canvas">
+            <div class="canvas-render" id="render"></div>
+            <div class="canvas-guides" id="guides"></div>
+            <div class="canvas-frames" id="frames"></div>
+          </div>
+          <div class="preview-host" id="preview-host"></div>
+        </div>
       </div>
-      <p class="hint">1920×1080 stage · drag layers to move them · previews use field defaults</p>
+      <footer class="canvas-status">
+        <span id="status-sel">No selection</span>
+        <span class="spacer"></span>
+        <span>1920×1080 stage · drag to move · handles to resize · ⤸ to rotate</span>
+      </footer>
     </section>
 
-    <aside class="right">
-      <h2>Scene</h2>
-      <div id="scene-settings"></div>
+    <aside class="sidebar right">
+      <h2>Layers <span class="hint-inline">top of list = front</span></h2>
+      <ul id="layer-list"></ul>
       <h2>Inspector</h2>
-      <div id="inspector"><p class="hint">Select a layer to edit it.</p></div>
+      <div id="inspector"><p class="hint">Select a layer on the canvas to edit it.</p></div>
     </aside>
   </main>
+
+  <div class="modal-backdrop hidden" id="template-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Start from a template</h2>
+        <button id="template-close" class="ghost">✕</button>
+      </div>
+      <div class="template-grid" id="template-grid"></div>
+      <p class="hint">Templates are starting points — everything stays editable, like a news-graphics Canva.</p>
+    </div>
+  </div>
 
   <script src="/overlay/renderer.js"></script>
   <script src="/studio/app.js"></script>

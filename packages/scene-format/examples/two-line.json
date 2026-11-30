@@ -1,0 +1,50 @@
+{
+  "id": "two-line",
+  "name": "Headline + Location Strap",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "Thousands gather for climate rally through city streets" },
+    { "key": "location", "label": "Location", "type": "text", "default": "Brisbane, QLD" }
+  ],
+  "layers": [
+    {
+      "type": "rect", "z": 1,
+      "geometry": { "x": 60, "y": 852, "w": 16, "h": 96 },
+      "style": { "bg": "#1152a3", "radius": 8 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 360 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 60, "y": 852, "w": 1100, "h": 96 },
+      "style": { "bg": "rgba(13,43,82,0.93)", "radius": 8, "shadow": true },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 60 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 100, "y": 852, "w": 1040, "h": 96 },
+      "style": { "size": 42, "weight": 800, "color": "#ffffff", "padX": 16, "valign": "center", "nowrap": true },
+      "content": "{{headline}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 460, "delay": 170 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 60, "y": 956, "w": 1100, "h": 52 },
+      "style": { "bg": "rgba(17,82,163,0.85)", "radius": 8 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 260 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 100, "y": 956, "w": 1040, "h": 52 },
+      "style": { "size": 27, "weight": 600, "color": "#dbeafe", "valign": "center", "uppercase": true, "letterSpacing": 1.5, "nowrap": true },
+      "content": "{{location}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 330 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "clock", "z": 4,
+      "geometry": { "x": 1180, "y": 852, "w": 200, "h": 96 },
+      "style": { "bg": "#1152a3", "color": "#ffffff", "size": 38, "weight": 800, "align": "center", "radius": 8, "format": "24h" },
+      "anim": { "in": { "type": "pop", "ms": 320, "delay": 400 }, "out": { "type": "fade", "ms": 250 } }
+    }
+  ]
+}

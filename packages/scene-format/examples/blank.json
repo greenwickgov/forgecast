@@ -1,0 +1,18 @@
+{
+  "id": "blank",
+  "name": "Blank Canvas",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "" }
+  ],
+  "layers": [
+    {
+      "type": "text", "z": 1,
+      "geometry": { "x": 560, "y": 470, "w": 800, "h": 120 },
+      "style": { "size": 72, "weight": 800, "color": "#ffffff", "align": "center", "valign": "center" },
+      "content": "Your headline here — edit me",
+      "anim": { "in": { "type": "fade", "ms": 400 }, "out": { "type": "fade", "ms": 300 } }
+    }
+  ]
+}

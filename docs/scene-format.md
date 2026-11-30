@@ -1,4 +1,4 @@
-# ForgeCast Scene Format (v0.1)
+# ForgeCast Scene Format (v0.2)
 
 A **scene** is a JSON document describing one broadcast graphic. It is the
 contract between the designer, the playout engine, the control app and any
@@ -21,19 +21,23 @@ external integrations. The canonical validator is `packages/scene-format`.
 Each field: `{ key, label?, type?, default?, options? }` with
 `type` ∈ `text | textarea | number | color | select`.
 
-- `content` and image `src` strings may reference fields with `{{key}}`.
+- `content`, ticker `text` and image `src` strings may reference fields with
+  `{{key}}`.
 - Unknown or empty fields render as empty strings — never raw placeholders.
+- The Studio auto-adds a field whenever you type a new `{{token}}`.
 
 ## Layers
 
 Geometry is expressed in pixels on a fixed **1920×1080** stage; the renderer
 scales the stage to fit any window.
 
-| Type    | Purpose      | Style keys |
-| ------- | ------------ | ---------- |
-| `rect`  | box / bar    | `bg` (CSS color), `radius`, `opacity` |
-| `text`  | text block   | `size`, `weight`, `color`, `font`, `align` (`left/center/right`), `lineHeight` |
-| `image` | fitted image | `fit` (`cover/contain/fill`); image URL in layer `src` |
+| Type    | Purpose        | Style keys |
+| ------- | -------------- | ---------- |
+| `rect`  | box / bar      | `bg` (CSS color), `radius`, `shadow`, `opacity` |
+| `text`  | text block     | `size`, `weight`, `color`, `bg` (text-box fill), `font`, `align` (`left/center/right`), `valign` (`top/center/bottom`), `lineHeight`, `letterSpacing`, `padX`/`padY`, `radius`, `uppercase`, `italic`, `shadow`, `nowrap` (single line), `fitText` (default: auto-shrink to fit) |
+| `image` | fitted image   | `fit` (`cover/contain/fill`), `radius`, `shadow`; image URL in layer `src` |
+| `clock` | live clock     | `format` (`24h`/`12h`), `seconds`, `tz` (minutes east of UTC, blank = viewer local time) + any text style keys for the chip |
+| `ticker`| marquee band   | `bg`, `textColor`, `size`, `weight`, `speed` (px/s), `gap`, `label`, `labelBg`, `labelColor`, `radius`; text in layer `text` |
 
 Common layer keys:
 
@@ -41,45 +45,58 @@ Common layer keys:
 | ---------- | ----------- |
 | `geometry` | `{ x, y, w, h }` |
 | `z`        | draw order (higher on top) |
-| `anim.in` / `anim.out` | `{ type: none\|fade\|slide\|pop, dir: left\|right\|up\|down, ms }` |
+| `rotation` | degrees clockwise around the layer center (0–180) |
+| `hidden`   | `true` hides the layer on air and in previews |
+| `anim.in` / `anim.out` | `{ type: none\|fade\|slide\|pop, dir: left\|right\|up\|down, ms }` — `anim.in` also accepts `delay` (ms) for staggered broadcast builds |
 | `content`  | text content, supports `{{field}}` |
+| `text`     | ticker marquee text, supports `{{field}}` |
 | `src`      | image URL, supports `{{field}}` |
 
-## Ticker config
+Text layers auto-shrink their font until the content fits the box
+(`style.fitText: false` to disable) — strap headlines never overflow.
+
+## Ticker config (legacy `kind: "ticker"` scenes)
 
 ```json
-{ "height": 84, "bg": "#b91c1c", "textColor": "#ffffff",
-  "label": "LIVE", "labelColor": "#ffffff", "size": 40, "speed": 55,
-  "text": "{{headline}}" }
+{ "height": 72, "bg": "#f4f6f9", "textColor": "#0b2340",
+  "label": "LIVE", "labelBg": "#d21f2b", "labelColor": "#ffffff",
+  "size": 34, "speed": 90, "text": "{{headline}}" }
 ```
 
 `speed` is seconds per full marquee loop. When `text` is omitted, the value
-of the scene's first field is used.
+of the scene's first field is used. For new scenes prefer a `ticker` **layer**,
+which can sit anywhere on the stage (news straps combine one with a clock).
 
 ## Example
 
 ```json
 {
-  "id": "lower-third-basic",
-  "name": "Lower Third — Basic",
+  "id": "news-strap",
+  "name": "News Headline Strap",
   "kind": "lower-third",
   "duration": 0,
   "fields": [
-    { "key": "name", "label": "Name", "type": "text", "default": "Alex Rivera" },
-    { "key": "title", "label": "Title", "type": "text", "default": "Correspondent" }
+    { "key": "headline", "label": "Headline", "type": "text",
+      "default": "Line between Chatswood and Sydenham now open to passengers" },
+    { "key": "brand", "label": "Brand", "type": "text", "default": "ABC NEWS" }
   ],
   "layers": [
-    { "type": "rect", "z": 1, "geometry": { "x": 80, "y": 880, "w": 14, "h": 120 },
-      "style": { "bg": "#e11d48", "radius": 6 },
-      "anim": { "in": { "type": "slide", "dir": "right", "ms": 400 },
-                "out": { "type": "fade", "ms": 300 } } },
-    { "type": "text", "z": 3, "geometry": { "x": 124, "y": 884, "w": 470, "h": 58 },
-      "style": { "size": 42, "color": "#ffffff", "weight": 700, "align": "left" },
-      "content": "{{name}}",
-      "anim": { "in": { "type": "slide", "dir": "right", "ms": 550 },
-                "out": { "type": "fade", "ms": 300 } } }
+    { "type": "rect", "z": 2, "geometry": { "x": 60, "y": 866, "w": 1178, "h": 84 },
+      "style": { "bg": "rgba(255,255,255,0.97)", "radius": 8, "shadow": true },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 420, "delay": 60 },
+                "out": { "type": "fade", "ms": 250 } } },
+    { "type": "text", "z": 3, "geometry": { "x": 104, "y": 866, "w": 1100, "h": 84 },
+      "style": { "size": 40, "weight": 800, "color": "#0b2340", "padX": 20,
+                 "valign": "center", "nowrap": true },
+      "content": "{{headline}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 480, "delay": 180 },
+                "out": { "type": "fade", "ms": 250 } } },
+    { "type": "clock", "z": 4, "geometry": { "x": 1254, "y": 958, "w": 200, "h": 56 },
+      "style": { "bg": "#1152a3", "color": "#ffffff", "size": 30,
+                 "weight": 700, "align": "center", "radius": 8, "format": "24h" } }
   ]
 }
 ```
 
-More examples live in `packages/scene-format/examples/`.
+More examples live in `packages/scene-format/examples/` — they double as the
+templates the engine seeds into a fresh install.

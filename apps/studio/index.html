@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ForgeCast Studio</title>
+  <link rel="stylesheet" href="/studio/style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">FC</span>
+      <span>ForgeCast <strong>Studio</strong></span>
+    </div>
+    <div class="actions">
+      <select id="scene-select"><option value="">— load saved scene —</option></select>
+      <button id="new-btn" class="ghost">New</button>
+      <button id="save-btn" class="primary">Save</button>
+      <button id="preview-take" class="ghost">Preview In</button>
+      <button id="preview-clear" class="ghost">Preview Out</button>
+      <a class="ghost link" href="/control">Open Control</a>
+    </div>
+    <div id="save-status" class="save-status"></div>
+  </header>
+
+  <main>
+    <aside class="left">
+      <h2>Layers</h2>
+      <ul id="layer-list"></ul>
+      <div class="add-row">
+        <button data-add="text">+ Text</button>
+        <button data-add="rect">+ Rect</button>
+        <button data-add="image">+ Image</button>
+      </div>
+      <h2>Fields</h2>
+      <div id="fields-editor"></div>
+      <button id="add-field" class="ghost wide">+ Field</button>
+    </aside>
+
+    <section class="center">
+      <div class="stage-frame">
+        <div id="preview"></div>
+      </div>
+      <p class="hint">1920×1080 stage · drag layers to move them · previews use field defaults</p>
+    </section>
+
+    <aside class="right">
+      <h2>Scene</h2>
+      <div id="scene-settings"></div>
+      <h2>Inspector</h2>
+      <div id="inspector"><p class="hint">Select a layer to edit it.</p></div>
+    </aside>
+  </main>
+
+  <script src="/overlay/renderer.js"></script>
+  <script src="/studio/app.js"></script>
+</body>
+</html>

@@ -28,8 +28,8 @@ contains no third-party proprietary code.
 | Module | Path | What it does |
 | ------ | ---- | ------------ |
 | **Engine** | `apps/engine` | Playout server: scene store, playout state machine, REST + WebSocket control API, and the on-air overlay page you add as a browser source. |
-| **Studio** | `apps/studio` | Web scene designer: rect/text/image layers, fields, animations, live preview through the same renderer used on air. |
-| **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge. |
+| **Studio** | `apps/studio` | Canva-style scene designer: drag, resize and rotate layers on a 1920×1080 canvas, snap guides, undo/redo, broadcast templates (news straps, breaking banners, tickers, live clocks), auto-shrink text, image drop, and a live animation preview through the same renderer used on air. |
+| **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge, and a live on-air preview panel. |
 | **Scene format** | `packages/scene-format` | The JSON contract shared by every app: schema, validator, template resolver, example scenes. |
 | **Newsroom** | `apps/newsroom` | Rundown store that publishes rundowns to the engine — the hand-off point for newsroom-style workflows. |
 | **MAM** | `apps/mam` | Minimal media asset library: upload images/clips, browse, serve by URL for use in scenes. |
@@ -60,10 +60,19 @@ Go on air in 60 seconds:
 1. In OBS (or vMix/any compositor with browser sources), add a **Browser
    Source** pointing at `http://<engine-host>:8000/overlay`, sized to your
    canvas. The page background is transparent — graphics key straight over
-   your video.
-2. Open `/studio`, tweak the seeded *Lower Third — Basic* scene, hit **Save**.
-3. Open `/control`, add the scene to the rundown, edit the name field, hit
-   **TAKE**. Watch it slide in — in OBS and in the Studio preview.
+   your video. Late-joining sources automatically restore whatever is on air.
+2. Open `/studio`, pick a broadcast template (news headline strap, breaking
+   banner, guest title…), drag/resize/edit anything — it works like a
+   news-graphics Canva. Hit **Save**.
+3. Open `/control`, add the scene to the rundown, edit the fields (headline,
+   ticker, brand…), hit **TAKE**. Watch the staggered build play in — in OBS,
+   in the Control preview panel, and in the Studio preview.
+
+The engine seeds seven broadcast templates on first run, including an
+ABC News Australia-style headline strap (white strap, brand chip, live
+clock, scrolling ticker). The template is an homage for demo purposes —
+ABC and other broadcaster marks belong to their owners, so swap the brand
+field for your own before going to air.
 
 Docker instead of npm:
 
@@ -75,7 +84,10 @@ docker compose up
 ## Scene format in one minute
 
 A scene is JSON: editable **fields** an operator fills, plus a **layer
-stack** on a fixed 1920×1080 stage, with fade/slide/pop animations in and out.
+stack** on a fixed 1920×1080 stage, with fade/slide/pop animations in and
+out (with per-layer entrance delays), rotation, and five layer types:
+`rect`, `text`, `image`, `clock` (live station time) and `ticker`
+(seamless marquee).
 
 ```json
 {
@@ -129,9 +141,9 @@ docs/                      architecture, scene format, API, roadmap
 
 ## Status & roadmap
 
-v0.1 is a complete MVP of the graphics loop. See
-[docs/roadmap.md](docs/roadmap.md) for what's next: SQLite persistence,
-multi-channel output, SVG/list/clock layers, data-driven takes, a
+v0.2 ships the full graphics loop plus the Canva-style Studio editor and
+broadcast-style templates. See [docs/roadmap.md](docs/roadmap.md) for what's
+next: SQLite persistence, multi-channel output, data-driven takes, a
 MOS-compatible gateway, WebRTC/WHIP output and more.
 
 ## Contributing

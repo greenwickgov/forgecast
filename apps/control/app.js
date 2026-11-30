@@ -13,9 +13,17 @@ const $ = (s) => document.querySelector(s);
 let scenes = {};
 let rundown = [];
 let selected = -1;
+let playoutState = { status: 'clear', onAir: null };
+let patchTimer = null;
+const pendingPatch = {};
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function clampPct(n) {
+  const v = Number(n);
+  return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0;
+}
 
 async function api(path, opts) {
   const res = await fetch(path, opts);
@@ -105,6 +113,101 @@ $('#fields').addEventListener('input', (e) => {
   renderRundown();
 });
 
+// ---------------------------------------------------------- live graphics
+
+function selectedScene() {
+  const item = rundown[selected];
+  return item ? scenes[item.sceneId] : null;
+}
+
+function liveBars() {
+  const scene = selectedScene();
+  if (!scene || !Array.isArray(scene.layers)) return [];
+  return scene.layers
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => l.type === 'progress');
+}
+
+function onAirForSelected() {
+  const item = rundown[selected];
+  return !!(
+    item &&
+    playoutState.status === 'on_air' &&
+    playoutState.onAir &&
+    playoutState.onAir.sceneId === item.sceneId
+  );
+}
+
+function renderLive() {
+  const host = $('#live');
+  const bars = liveBars();
+  if (!rundown[selected] || !bars.length) {
+    host.innerHTML = '<p class="hint">No progress bars in this scene — add one in the Studio (Elements → Bar).</p>';
+    return;
+  }
+  const live = onAirForSelected();
+  const item = rundown[selected];
+  // Resolve a `{{field}}` value against the item's operator data so sliders
+  // start where the take put them; explicit numbers pass straight through.
+  const effective = (l) => {
+    const raw = l.value !== undefined ? l.value : l.style && l.style.value;
+    if (typeof raw === 'string') {
+      const m = raw.match(/^\{\{\s*([\w.-]+)\s*\}\}$/);
+      if (m && item.data && item.data[m[1]] !== undefined) return Number(item.data[m[1]]);
+      return NaN;
+    }
+    return Number(raw);
+  };
+  host.innerHTML =
+    bars
+      .map(({ l, i }) => {
+        const v = clampPct(effective(l));
+        const label = (l.style && l.style.label) || `bar ${i + 1}`;
+        return `
+          <div class="live-row" data-live="${i}">
+            <div class="live-head">
+              <span class="chip">${esc(String(label))}</span>
+              <span class="val">${Math.round(v)}%</span>
+            </div>
+            <input type="range" min="0" max="100" step="1" value="${v}" data-range="${i}" ${live ? '' : 'disabled'} />
+          </div>`;
+      })
+      .join('') + (live ? '' : '<p class="live-off">TAKE this item on air, then drag here to drive its bars live.</p>');
+}
+
+function queuePatch(index, value) {
+  const item = rundown[selected];
+  if (!item) return;
+  const per = (pendingPatch[item.sceneId] = pendingPatch[item.sceneId] || {});
+  per[index] = value; // last write wins per bar between debounce ticks
+  clearTimeout(patchTimer);
+  patchTimer = setTimeout(pushPatches, 140);
+}
+
+async function pushPatches() {
+  const item = rundown[selected];
+  if (!item || !onAirForSelected()) return;
+  const per = pendingPatch[item.sceneId];
+  if (!per) return;
+  pendingPatch[item.sceneId] = {};
+  const patches = Object.entries(per).map(([index, value]) => ({ index: Number(index), value }));
+  try {
+    await post('/api/patch', { sceneId: item.sceneId, patches });
+  } catch (err) {
+    fail(err);
+  }
+}
+
+$('#live').addEventListener('input', (e) => {
+  const r = e.target.closest('[data-range]');
+  if (!r) return;
+  const i = Number(r.dataset.range);
+  const v = clampPct(r.value);
+  const row = r.closest('.live-row');
+  row.querySelector('.val').textContent = `${Math.round(v)}%`;
+  queuePatch(i, v);
+});
+
 $('#rundown').addEventListener('click', (e) => {
   const del = e.target.closest('[data-del]');
   const move = e.target.closest('[data-move]');
@@ -115,6 +218,7 @@ $('#rundown').addEventListener('click', (e) => {
     persist();
     renderRundown();
     renderFields();
+    renderLive();
   } else if (move && li) {
     const i = Number(li.dataset.item);
     const j = i + Number(move.dataset.move);
@@ -127,6 +231,7 @@ $('#rundown').addEventListener('click', (e) => {
     selected = Number(li.dataset.item);
     renderRundown();
     renderFields();
+    renderLive();
   }
 });
 
@@ -141,7 +246,11 @@ $('#cue-btn').addEventListener('click', async () => {
 $('#take-btn').addEventListener('click', async () => {
   const item = rundown[selected];
   if (!item) return fail(new Error('select a rundown item first'));
-  try { await post('/api/take', { sceneId: item.sceneId, data: item.data }); } catch (err) { fail(err); }
+  try {
+    await post('/api/take', { sceneId: item.sceneId, data: item.data });
+    pollState();
+    renderLive();
+  } catch (err) { fail(err); }
 });
 
 $('#out-btn').addEventListener('click', async () => {
@@ -173,6 +282,7 @@ $('#add-btn').addEventListener('click', () => {
   persist();
   renderRundown();
   renderFields();
+  renderLive();
 });
 
 $('#load-newsroom').addEventListener('click', async () => {
@@ -192,6 +302,7 @@ $('#load-newsroom').addEventListener('click', async () => {
     persist();
     renderRundown();
     renderFields();
+    renderLive();
   } catch (err) { fail(err); }
 });
 
@@ -207,9 +318,12 @@ function fitPreview() {
 }
 window.addEventListener('resize', fitPreview);
 
+let lastLiveKey = null;
+
 async function pollState() {
   try {
     const s = await api('/api/state');
+    playoutState = s;
     const badge = $('#badge');
     badge.textContent = s.status.replace('_', ' ');
     badge.className = 'onair-badge ' + s.status;
@@ -218,6 +332,12 @@ async function pollState() {
       : s.cued
         ? `cued: ${s.cued}`
         : 'nothing on air';
+    // rebuild the live-graphics panel only when its eligibility changed
+    const key = `${rundown[selected] ? rundown[selected].sceneId : '-'}:${onAirForSelected()}`;
+    if (key !== lastLiveKey) {
+      lastLiveKey = key;
+      renderLive();
+    }
   } catch { /* keep last state visible */ }
 }
 
@@ -239,6 +359,7 @@ async function pollState() {
 
   renderRundown();
   renderFields();
+  renderLive();
   fitPreview();
   pollState();
   setInterval(pollState, 1000);

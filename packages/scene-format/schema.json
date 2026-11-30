@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://forgecast.dev/schemas/scene-0.1.json",
+  "title": "ForgeCast Scene",
+  "description": "A broadcast graphic: editable fields plus a layer stack on a 1920x1080 stage.",
+  "type": "object",
+  "required": ["id", "name"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[^/]+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["lower-third", "full-frame", "ticker", "wall"] },
+    "duration": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Auto-out after N seconds; 0 means the operator takes it out manually."
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key"],
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "type": { "enum": ["text", "textarea", "number", "color", "select"] },
+          "default": { "type": ["string", "number"] },
+          "options": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/layer" }
+    },
+    "ticker": {
+      "type": "object",
+      "properties": {
+        "height": { "type": "number" },
+        "bg": { "type": "string" },
+        "textColor": { "type": "string" },
+        "labelColor": { "type": "string" },
+        "size": { "type": "number" },
+        "speed": { "type": "number", "description": "Seconds for one full marquee loop." },
+        "label": { "type": "string" },
+        "text": { "type": "string", "description": "Static text; may contain {{field}} placeholders." }
+      }
+    }
+  },
+  "definitions": {
+    "layer": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["rect", "text", "image"] },
+        "z": { "type": "number" },
+        "geometry": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "w": { "type": "number" },
+            "h": { "type": "number" }
+          }
+        },
+        "style": { "type": "object" },
+        "content": { "type": "string", "description": "Text layers: supports {{field}} placeholders." },
+        "src": { "type": "string", "description": "Image layers: URL, may contain {{field}} placeholders." },
+        "anim": {
+          "type": "object",
+          "properties": {
+            "in": { "$ref": "#/definitions/animation" },
+            "out": { "$ref": "#/definitions/animation" }
+          }
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["none", "fade", "slide", "pop"] },
+        "dir": { "enum": ["left", "right", "up", "down"] },
+        "ms": { "type": "number" }
+      }
+    }
+  }
+}

@@ -28,8 +28,8 @@ contains no third-party proprietary code.
 | Module | Path | What it does |
 | ------ | ---- | ------------ |
 | **Engine** | `apps/engine` | Playout server: scene store, playout state machine, REST + WebSocket control API, and the on-air overlay page you add as a browser source. |
-| **Studio** | `apps/studio` | Canva-style scene designer: drag, resize and rotate layers on a 1920×1080 canvas, snap guides, undo/redo, broadcast templates (news straps, breaking banners, tickers, live clocks), auto-shrink text, image drop, and a live animation preview through the same renderer used on air. |
-| **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge, and a live on-air preview panel. |
+| **Studio** | `apps/studio` | Canva-style scene designer: drag, resize and rotate layers on a 1920×1080 canvas, snap guides, undo/redo, broadcast templates (news straps, breaking banners, tickers, live clocks, live poll bars), auto-shrink text, image uploads with a persistent uploads panel (button, drag-and-drop, thumbnails), text presets, stage alignment tools, quick color swatches, and a live animation preview through the same renderer used on air. |
+| **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge, live on-air preview panel, and live progress-bar sliders that nudge graphics on air without re-taking. |
 | **Scene format** | `packages/scene-format` | The JSON contract shared by every app: schema, validator, template resolver, example scenes. |
 | **Newsroom** | `apps/newsroom` | Rundown store that publishes rundowns to the engine — the hand-off point for newsroom-style workflows. |
 | **MAM** | `apps/mam` | Minimal media asset library: upload images/clips, browse, serve by URL for use in scenes. |
@@ -66,11 +66,14 @@ Go on air in 60 seconds:
    news-graphics Canva. Hit **Save**.
 3. Open `/control`, add the scene to the rundown, edit the fields (headline,
    ticker, brand…), hit **TAKE**. Watch the staggered build play in — in OBS,
-   in the Control preview panel, and in the Studio preview.
+   in the Control preview panel, and in the Studio preview. Scenes with
+   progress bars (try **Poll Results Panel**) grow **Live graphics** sliders
+   once on air — drag them and the bars move without a re-take.
 
-The engine seeds seven broadcast templates on first run, including an
+The engine seeds nine broadcast templates on first run, including an
 ABC News Australia-style headline strap (white strap, brand chip, live
-clock, scrolling ticker). The template is an homage for demo purposes —
+clock, scrolling ticker) and a live poll panel with animated progress bars.
+The template is an homage for demo purposes —
 ABC and other broadcaster marks belong to their owners, so swap the brand
 field for your own before going to air.
 
@@ -85,9 +88,10 @@ docker compose up
 
 A scene is JSON: editable **fields** an operator fills, plus a **layer
 stack** on a fixed 1920×1080 stage, with fade/slide/pop animations in and
-out (with per-layer entrance delays), rotation, and five layer types:
-`rect`, `text`, `image`, `clock` (live station time) and `ticker`
-(seamless marquee).
+out (with per-layer entrance delays), rotation, and seven layer types:
+`rect`, `ellipse`, `text`, `image`, `clock` (live station time), `ticker`
+(seamless marquee) and `progress` (label + animated fill bar that the
+Control room can drive live on air).
 
 ```json
 {
@@ -122,9 +126,10 @@ curl -s -X POST http://localhost:8000/api/take \
 curl -s -X POST http://localhost:8000/api/out
 ```
 
-The WebSocket protocol pushes `{ type: "take", scene, data }`, `out` and
-`clear` to every connected overlay, so any client — newsroom system,
-scheduler, chat bot — can drive the same output.
+The WebSocket protocol pushes `{ type: "take", scene, data }`, live
+`patch` (progress/text fixes on air), `out` and `clear` to every connected
+overlay, so any client — newsroom system, scheduler, chat bot — can drive
+the same output.
 
 ## Repository layout
 

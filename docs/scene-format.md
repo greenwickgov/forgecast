@@ -31,13 +31,15 @@ Each field: `{ key, label?, type?, default?, options? }` with
 Geometry is expressed in pixels on a fixed **1920×1080** stage; the renderer
 scales the stage to fit any window.
 
-| Type    | Purpose        | Style keys |
-| ------- | -------------- | ---------- |
-| `rect`  | box / bar      | `bg` (CSS color), `radius`, `shadow`, `opacity` |
-| `text`  | text block     | `size`, `weight`, `color`, `bg` (text-box fill), `font`, `align` (`left/center/right`), `valign` (`top/center/bottom`), `lineHeight`, `letterSpacing`, `padX`/`padY`, `radius`, `uppercase`, `italic`, `shadow`, `nowrap` (single line), `fitText` (default: auto-shrink to fit) |
-| `image` | fitted image   | `fit` (`cover/contain/fill`), `radius`, `shadow`; image URL in layer `src` |
-| `clock` | live clock     | `format` (`24h`/`12h`), `seconds`, `tz` (minutes east of UTC, blank = viewer local time) + any text style keys for the chip |
-| `ticker`| marquee band   | `bg`, `textColor`, `size`, `weight`, `speed` (px/s), `gap`, `label`, `labelBg`, `labelColor`, `radius`; text in layer `text` |
+| Type      | Purpose        | Style keys |
+| --------- | -------------- | ---------- |
+| `rect`    | box / bar      | `bg` (CSS color), `radius`, `shadow`, `opacity` |
+| `ellipse` | circle / oval  | `bg` (CSS color), `shadow`, `opacity` |
+| `text`    | text block     | `size`, `weight`, `color`, `bg` (text-box fill), `font`, `align` (`left/center/right`), `valign` (`top/center/bottom`), `lineHeight`, `letterSpacing`, `padX`/`padY`, `radius`, `uppercase`, `italic`, `shadow`, `nowrap` (single line), `fitText` (default: auto-shrink to fit) |
+| `image`   | fitted image   | `fit` (`cover/contain/fill`), `radius`, `shadow`; image URL in layer `src` |
+| `clock`   | live clock     | `format` (`24h`/`12h`), `seconds`, `tz` (minutes east of UTC, blank = viewer local time) + any text style keys for the chip |
+| `ticker`  | marquee band   | `bg`, `textColor`, `size`, `weight`, `speed` (px/s), `gap`, `label`, `labelBg`, `labelColor`, `radius`; text in layer `text` |
+| `progress`| label + fill bar | `label` (left chip, `{{field}}` allowed), `labelColor`, `trackBg`, `fillBg`, `color`, `size`, `weight`, `radius`, `barH` (px), `gap`, `showPercent` |
 
 Common layer keys:
 
@@ -51,9 +53,29 @@ Common layer keys:
 | `content`  | text content, supports `{{field}}` |
 | `text`     | ticker marquee text, supports `{{field}}` |
 | `src`      | image URL, supports `{{field}}` |
+| `value`    | progress fill percentage 0–100; number or `{{field}}`. The fill animates on take and can be changed live via the patch API |
 
 Text layers auto-shrink their font until the content fits the box
 (`style.fitText: false` to disable) — strap headlines never overflow.
+
+## Live patches (progress bars, text fixes)
+
+While a scene is on air you can nudge values without re-taking:
+
+```bash
+curl -s -X POST http://localhost:8000/api/patch \
+  -H 'Content-Type: application/json' \
+  -d '{ "patches": [
+    { "index": 6, "value": 71 },
+    { "index": 4, "content": "Corrected headline" }
+  ] }'
+```
+
+`index` is the position in the scene's `layers` array. Progress bars animate
+to the new value; text and ticker layers swap their text in place. The
+Control room renders a slider for every progress bar in the selected item
+once it is on air. Patches survive an overlay reconnect (the engine keeps
+the patched scene and re-sends it to late joiners).
 
 ## Ticker config (legacy `kind: "ticker"` scenes)
 

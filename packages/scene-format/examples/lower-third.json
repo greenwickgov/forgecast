@@ -1,0 +1,42 @@
+{
+  "id": "lower-third-basic",
+  "name": "Lower Third — Basic",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "name", "label": "Name", "type": "text", "default": "Alex Rivera" },
+    { "key": "title", "label": "Title", "type": "text", "default": "Correspondent" }
+  ],
+  "layers": [
+    {
+      "type": "rect",
+      "z": 1,
+      "geometry": { "x": 80, "y": 880, "w": 14, "h": 120 },
+      "style": { "bg": "#e11d48", "radius": 6 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 400 }, "out": { "type": "fade", "ms": 300 } }
+    },
+    {
+      "type": "rect",
+      "z": 2,
+      "geometry": { "x": 94, "y": 880, "w": 520, "h": 120 },
+      "style": { "bg": "#0f172acc", "radius": 6 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 450 }, "out": { "type": "fade", "ms": 300 } }
+    },
+    {
+      "type": "text",
+      "z": 3,
+      "geometry": { "x": 124, "y": 884, "w": 470, "h": 58 },
+      "style": { "size": 42, "color": "#ffffff", "weight": 700, "align": "left" },
+      "content": "{{name}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 550 }, "out": { "type": "fade", "ms": 300 } }
+    },
+    {
+      "type": "text",
+      "z": 3,
+      "geometry": { "x": 124, "y": 942, "w": 470, "h": 46 },
+      "style": { "size": 28, "color": "#cbd5e1", "weight": 500, "align": "left" },
+      "content": "{{title}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 650 }, "out": { "type": "fade", "ms": 300 } }
+    }
+  ]
+}

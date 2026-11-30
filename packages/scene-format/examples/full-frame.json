@@ -1,0 +1,51 @@
+{
+  "id": "full-frame",
+  "name": "Full Screen Headline",
+  "kind": "full-frame",
+  "duration": 0,
+  "fields": [
+    { "key": "headline", "label": "Headline", "type": "textarea", "default": "FEDERAL BUDGET: Surplus bigger than expected as spending shifts to housing" },
+    { "key": "sub", "label": "Sub-line", "type": "text", "default": "Treasurer says cost-of-living relief is targeted and temporary" }
+  ],
+  "layers": [
+    {
+      "type": "rect", "z": 1,
+      "geometry": { "x": 0, "y": 0, "w": 1920, "h": 1080 },
+      "style": { "bg": "#0d2b52" },
+      "anim": { "in": { "type": "fade", "ms": 300 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 0, "y": 0, "w": 1920, "h": 10 },
+      "style": { "bg": "#d21f2b" },
+      "anim": { "in": { "type": "slide", "dir": "left", "ms": 500 }, "out": { "type": "fade", "ms": 200 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 120, "y": 110, "w": 170, "h": 62 },
+      "style": { "bg": "#d21f2b", "color": "#ffffff", "size": 26, "weight": 800, "align": "center", "valign": "center", "radius": 6, "letterSpacing": 2 },
+      "content": "LIVE",
+      "anim": { "in": { "type": "pop", "ms": 300, "delay": 120 }, "out": { "type": "fade", "ms": 200 } }
+    },
+    {
+      "type": "clock", "z": 3,
+      "geometry": { "x": 1640, "y": 110, "w": 160, "h": 62 },
+      "style": { "bg": "rgba(255,255,255,0.12)", "color": "#ffffff", "size": 30, "weight": 700, "align": "center", "radius": 6, "format": "24h" },
+      "anim": { "in": { "type": "pop", "ms": 300, "delay": 180 }, "out": { "type": "fade", "ms": 200 } }
+    },
+    {
+      "type": "text", "z": 4,
+      "geometry": { "x": 120, "y": 380, "w": 1680, "h": 300 },
+      "style": { "size": 92, "weight": 900, "color": "#ffffff", "lineHeight": 1.08, "valign": "center" },
+      "content": "{{headline}}",
+      "anim": { "in": { "type": "slide", "dir": "up", "ms": 520, "delay": 240 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 4,
+      "geometry": { "x": 124, "y": 712, "w": 1680, "h": 70 },
+      "style": { "size": 34, "weight": 500, "color": "#9db8dc", "valign": "center" },
+      "content": "{{sub}}",
+      "anim": { "in": { "type": "slide", "dir": "up", "ms": 460, "delay": 400 }, "out": { "type": "fade", "ms": 250 } }
+    }
+  ]
+}

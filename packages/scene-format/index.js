@@ -7,12 +7,22 @@
  * its kind, the editable fields an operator fills in, and the layer stack
  * the renderer draws on a fixed 1920x1080 stage.
  *
+ * Layer types:
+ *   rect   — a positioned box (backgrounds, bars, chips, frames)
+ *   text   — a text block with {{field}} placeholders and full styling
+ *   image  — a fitted image from a URL (may itself be a {{field}})
+ *   clock  — a live station clock (HH:MM, optional seconds / 12h / TZ)
+ *   ticker — a marquee news ticker inside the layer bounds
+ *
+ * Every layer supports in/out animations (none, fade, slide, pop) with an
+ * optional entrance delay for staggered broadcast-style builds.
+ *
  * This module is the single source of truth for validation and template
  * rendering. It is dependency-free so every app in the suite can use it.
  */
 
 const KINDS = ['lower-third', 'full-frame', 'ticker', 'wall'];
-const LAYER_TYPES = ['rect', 'text', 'image'];
+const LAYER_TYPES = ['rect', 'text', 'image', 'clock', 'ticker'];
 const ANIM_TYPES = ['none', 'fade', 'slide', 'pop'];
 const ANIM_DIRS = ['left', 'right', 'up', 'down'];
 
@@ -89,6 +99,51 @@ function renderTemplate(str, data) {
   });
 }
 
+function normalizeAnim(anim) {
+  if (!isPlainObject(anim)) return undefined;
+  const out = {};
+  for (const phase of ['in', 'out']) {
+    const p = anim[phase];
+    if (!isPlainObject(p)) continue;
+    const a = {
+      type: ANIM_TYPES.includes(p.type) ? p.type : 'fade',
+      dir: ANIM_DIRS.includes(p.dir) ? p.dir : 'left',
+      ms: Number.isFinite(Number(p.ms)) ? Math.max(50, Number(p.ms)) : 400,
+    };
+    if (phase === 'in' && Number.isFinite(Number(p.delay))) {
+      a.delay = Math.max(0, Number(p.delay));
+    }
+    out[phase] = a;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Fill in per-layer defaults so downstream code can rely on a stable shape. */
+function normalizeLayer(layer) {
+  const out = isPlainObject(layer) ? { ...layer } : {};
+  out.type = LAYER_TYPES.includes(out.type) ? out.type : 'rect';
+  out.z = Number.isFinite(Number(out.z)) ? Number(out.z) : 1;
+  const g = isPlainObject(out.geometry) ? { ...out.geometry } : {};
+  out.geometry = {
+    x: Number(g.x) || 0,
+    y: Number(g.y) || 0,
+    w: Number(g.w) || 480,
+    h: Number(g.h) || 80,
+  };
+  out.style = isPlainObject(out.style) ? { ...out.style } : {};
+  const anim = normalizeAnim(out.anim);
+  if (anim) out.anim = anim;
+  else delete out.anim;
+  if (out.rotation !== undefined && out.rotation !== null) {
+    const r = Number(out.rotation);
+    out.rotation = Number.isFinite(r) ? r : 0;
+    if (!out.rotation) delete out.rotation;
+  } else {
+    delete out.rotation;
+  }
+  return out;
+}
+
 /**
  * Fill in defaults and normalize numeric fields so downstream code can
  * rely on a stable shape.
@@ -99,7 +154,7 @@ function normalizeScene(scene) {
   out.duration = Number(out.duration || 0);
   out.fields = Array.isArray(out.fields) ? out.fields : [];
   if (out.kind !== 'ticker') {
-    out.layers = Array.isArray(out.layers) ? out.layers : [];
+    out.layers = Array.isArray(out.layers) ? out.layers.map(normalizeLayer) : [];
   }
   return out;
 }
@@ -113,4 +168,5 @@ module.exports = {
   validateScene,
   renderTemplate,
   normalizeScene,
+  normalizeLayer,
 };

@@ -1,0 +1,45 @@
+{
+  "id": "guest",
+  "name": "Guest Title Lower Third",
+  "kind": "lower-third",
+  "duration": 0,
+  "fields": [
+    { "key": "name", "label": "Name", "type": "text", "default": "Dr Anne Nguyen" },
+    { "key": "title", "label": "Title", "type": "text", "default": "Chief economist, Meridian Capital" }
+  ],
+  "layers": [
+    {
+      "type": "rect", "z": 1,
+      "geometry": { "x": 80, "y": 900, "w": 14, "h": 110 },
+      "style": { "bg": "#1152a3", "radius": 6 },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 340 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "rect", "z": 2,
+      "geometry": { "x": 80, "y": 900, "w": 620, "h": 110 },
+      "style": { "bg": "rgba(13,43,82,0.9)", "radius": 6, "shadow": true },
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 400, "delay": 60 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 112, "y": 908, "w": 560, "h": 62 },
+      "style": { "size": 40, "weight": 800, "color": "#ffffff", "valign": "center", "nowrap": true },
+      "content": "{{name}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 440, "delay": 180 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 3,
+      "geometry": { "x": 112, "y": 972, "w": 560, "h": 34 },
+      "style": { "size": 24, "weight": 500, "color": "#9db8dc", "valign": "center", "uppercase": true, "letterSpacing": 1, "nowrap": true },
+      "content": "{{title}}",
+      "anim": { "in": { "type": "slide", "dir": "right", "ms": 400, "delay": 280 }, "out": { "type": "fade", "ms": 250 } }
+    },
+    {
+      "type": "text", "z": 4,
+      "geometry": { "x": 716, "y": 900, "w": 110, "h": 110 },
+      "style": { "bg": "#1152a3", "color": "#ffffff", "size": 34, "weight": 800, "align": "center", "valign": "center", "radius": 6 },
+      "content": "FC",
+      "anim": { "in": { "type": "pop", "ms": 320, "delay": 360 }, "out": { "type": "fade", "ms": 250 } }
+    }
+  ]
+}

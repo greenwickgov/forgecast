@@ -1,0 +1,7 @@
+{
+  "name": "@forgecast/scene-format",
+  "version": "0.1.0",
+  "description": "Portable JSON scene format for the ForgeCast broadcast graphics suite",
+  "main": "index.js",
+  "license": "MIT"
+}

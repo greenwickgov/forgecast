@@ -63,7 +63,7 @@ function sampleData(scene) {
 function collectTokens(scene) {
   const keys = new Set();
   (scene.layers || []).forEach((l) => {
-    [l.content, l.text, l.src, l.value, l.style && l.style.label].forEach((v) => {
+    [l.content, l.text, l.src, l.value, l.data, l.focus, l.target, l.total, l.style && l.style.label].forEach((v) => {
       if (typeof v === 'string') {
         [...v.matchAll(TOKEN_RE)].forEach((m) => keys.add(m[1]));
       }
@@ -504,6 +504,52 @@ function defaultLayer(type) {
         },
         anim: { in: { type: 'slide', dir: 'down', ms: 400 }, out: { type: 'fade', ms: 250 } },
       };
+    case 'shape':
+      return { ...base, geometry: { x: 800, y: 400, w: 320, h: 320 }, shape: 'star', style: { bg: '#fbbf24' }, anim };
+    case 'map':
+      return {
+        ...base,
+        geometry: { x: 100, y: 220, w: 940, h: 720 },
+        data: 'CA:D;TX:R;NY:D;FL:R;IL:D;PA:T;GA:T;AZ:T;MI:T;WI:T;NC:T;OH:R;WA:D;CO:D;MN:D;VA:D',
+        focus: '',
+        style: { legend: true, tileGap: 10, radius: 3 },
+        anim,
+      };
+    case 'seats':
+      return {
+        ...base,
+        geometry: { x: 460, y: 160, w: 1000, h: 780 },
+        data: 'LIB:160:#d21f2b;CON:119:#1b3a70;BQ:32:#58a8d6;NDP:25:#e0662e;GRN:2:#2e9e5b',
+        style: { rows: 6, legend: true, showMajority: true },
+        anim,
+      };
+    case 'evbar':
+      return {
+        ...base,
+        geometry: { x: 110, y: 820, w: 1700, h: 180 },
+        data: 'DEM:237:#2e5fce;REP:213:#d0342c',
+        target: 270,
+        total: 538,
+        targetLabel: '270 TO WIN',
+        style: { trackBg: '#22314f', barH: 46, radius: 10, labelSize: 24 },
+        anim,
+      };
+    case 'results':
+      return {
+        ...base,
+        geometry: { x: 1100, y: 300, w: 720, h: 380 },
+        data: 'MORGAN|DEM|51.2|268|#2e5fce|1\nCALDWELL|REP|47.5|213|#d0342c|',
+        style: { trackBg: 'rgba(255,255,255,0.16)', size: 30, nameW: 220, gap: 12 },
+        anim,
+      };
+    case 'donut':
+      return {
+        ...base,
+        geometry: { x: 760, y: 320, w: 420, h: 420 },
+        value: 63,
+        style: { label: 'TURNOUT', sub: 'of registered voters', color: '#fbbf24', trackColor: 'rgba(255,255,255,0.14)' },
+        anim,
+      };
     default:
       return base;
   }
@@ -514,6 +560,7 @@ function addLayer(type, overrides = {}) {
   pushUndo();
   const def = defaultLayer(type);
   const layer = { ...def, ...overrides };
+  if (!layer.geometry) layer.geometry = { ...def.geometry }; // never lose the box
   layer.style = { ...(def.style || {}), ...(overrides.style || {}) };
   if (overrides.geometry) layer.geometry = { ...def.geometry, ...overrides.geometry };
   state.scene.layers.push(layer);
@@ -577,6 +624,12 @@ function shortLabel(l) {
     const label = (l.style && l.style.label) || '';
     return `${Math.round(pct(l.value !== undefined ? l.value : l.style && l.style.value))}% ${label}`.trim();
   }
+  if (l.type === 'map') return 'cartogram';
+  if (l.type === 'seats') return 'hemicycle';
+  if (l.type === 'evbar') return `EV → ${num(l.target, 270)}`;
+  if (l.type === 'results') return ((l.data || '').split('\n')[0].split('|')[0] || 'results');
+  if (l.type === 'donut') return `${Math.round(pct(l.value !== undefined ? l.value : l.style && l.style.value))}% donut`;
+  if (l.type === 'shape') return l.shape || 'shape';
   return '';
 }
 
@@ -673,6 +726,10 @@ function geomRows(l) {
     <div class="row c2">
       <label>Rotation °<input type="number" step="1" data-geo="rotation" value="${num(l.rotation)}" /></label>
       <label>Opacity<input type="number" min="0" max="1" step="0.05" data-prop="style.opacity" data-num value="${l.style && l.style.opacity !== undefined ? l.style.opacity : 1}" /></label>
+    </div>
+    <div class="row c2">
+      <label>Tilt X ° <span class="hint-inline">— 3D rotateX</span><input type="number" step="1" data-prop="style.rx" data-num value="${num(l.style && l.style.rx)}" /></label>
+      <label>Tilt Y ° <span class="hint-inline">— 3D rotateY</span><input type="number" step="1" data-prop="style.ry" data-num value="${num(l.style && l.style.ry)}" /></label>
     </div>
     ${alignRows()}`;
 }
@@ -776,6 +833,11 @@ function textStyleRows(l) {
     </div>
     <div class="check" style="margin-top:8px">
       <input type="checkbox" data-prop="style.nowrap" data-check ${s.nowrap ? 'checked' : ''} /><span>Single line (no wrap)</span>
+    </div>
+    <div class="row c3" style="margin-top:8px">
+      <div class="check" style="margin-top:22px"><input type="checkbox" data-prop="style.extrude" data-check ${s.extrude ? 'checked' : ''} /><span>3D extrude</span></div>
+      <label>Depth<input type="number" min="2" max="24" data-prop="style.extrudeDepth" data-num value="${num(s.extrudeDepth, 10)}" /></label>
+      <label>Extrude color<input type="color" data-prop="style.extrudeColor" value="${colorVal(s.extrudeColor, '#0a1224')}" /></label>
     </div>`;
 }
 
@@ -921,6 +983,117 @@ function renderInspector() {
         <label>Speed px/s<input type="number" min="20" data-prop="style.speed" data-num value="${num(s.speed, 80)}" /></label>
         <label>Gap<input type="number" data-prop="style.gap" data-num value="${num(s.gap, 80)}" /></label>
       </div>`;
+  } else if (l.type === 'map') {
+    specific = `
+      <label>State data <span class="hint-inline">— AB:D called · ab:d leading · T toss-up</span>
+        <textarea rows="4" data-prop="data">${esc(l.data || '')}</textarea>
+      </label>
+      <label>Highlight state(s) <span class="hint-inline">— abbreviations, e.g. PA</span>
+        <input data-prop="focus" value="${esc(l.focus || '')}" />
+      </label>
+      ${fieldChips()}
+      <div class="row c2">
+        <label>Dem color<input type="color" data-prop="style.demColor" value="${colorVal(s.demColor, '#2e5fce')}" /></label>
+        <label>Rep color<input type="color" data-prop="style.repColor" value="${colorVal(s.repColor, '#d0342c')}" /></label>
+      </div>
+      <div class="row c2">
+        <label>Toss-up color<input type="color" data-prop="style.tossColor" value="${colorVal(s.tossColor, '#25314d')}" /></label>
+        <label>Tile gap<input type="number" data-prop="style.tileGap" data-num value="${num(s.tileGap, 10)}" /></label>
+      </div>
+      <div class="row c2">
+        <label>Radius<input type="number" data-prop="style.radius" data-num value="${num(s.radius, 3)}" /></label>
+        <div class="check" style="margin-top:22px">
+          <input type="checkbox" data-prop="style.legend" data-check ${s.legend !== false ? 'checked' : ''} /><span>Legend</span>
+        </div>
+      </div>`;
+  } else if (l.type === 'seats') {
+    specific = `
+      <label>Seat data <span class="hint-inline">— NAME:seats:#color; ...</span>
+        <textarea rows="4" data-prop="data">${esc(l.data || '')}</textarea>
+      </label>
+      ${fieldChips()}
+      <div class="row c3">
+        <label>Rows<input type="number" min="1" max="12" data-prop="style.rows" data-num value="${num(s.rows, 6)}" /></label>
+        <label>Legend size<input type="number" data-prop="style.legendSize" data-num value="${num(s.legendSize, 24)}" /></label>
+        <div class="check" style="margin-top:22px">
+          <input type="checkbox" data-prop="style.legend" data-check ${s.legend !== false ? 'checked' : ''} /><span>Legend</span>
+        </div>
+      </div>
+      <div class="check">
+        <input type="checkbox" data-prop="style.showMajority" data-check ${s.showMajority ? 'checked' : ''} /><span>Show majority marker</span>
+      </div>
+      <label>Center label <span class="hint-inline">— e.g. 338 SEATS</span>
+        <input data-prop="style.centerLabel" value="${esc(s.centerLabel || '')}" />
+      </label>`;
+  } else if (l.type === 'evbar') {
+    specific = `
+      <label>Party data <span class="hint-inline">— NAME:count:#color; ...</span>
+        <textarea rows="3" data-prop="data">${esc(l.data || '')}</textarea>
+      </label>
+      ${fieldChips()}
+      <div class="row c2">
+        <label>Win threshold<input type="number" data-prop="target" data-num value="${num(l.target, 270)}" /></label>
+        <label>Full scale<input type="number" data-prop="total" data-num value="${num(l.total, 538)}" /></label>
+      </div>
+      <label>Marker label <span class="hint-inline">— e.g. 270 TO WIN</span>
+        <input data-prop="targetLabel" value="${esc(l.targetLabel || '')}" />
+      </label>
+      <div class="row c2">
+        <label>Bar height<input type="number" data-prop="style.barH" data-num value="${num(s.barH, 46)}" /></label>
+        <label>Radius<input type="number" data-prop="style.radius" data-num value="${num(s.radius, 10)}" /></label>
+      </div>
+      <p class="hint-inline">Re-take the scene to update counts on air (counts come from data, not live sliders).</p>`;
+  } else if (l.type === 'results') {
+    specific = `
+      <label>Result rows <span class="hint-inline">— Name|Party|pct|votes|#color|won</span>
+        <textarea rows="4" data-prop="data">${esc(l.data || '')}</textarea>
+      </label>
+      ${fieldChips()}
+      <div class="row c3">
+        <label>Text size<input type="number" data-prop="style.size" data-num value="${num(s.size, 30)}" /></label>
+        <label>Name width<input type="number" data-prop="style.nameW" data-num value="${num(s.nameW, 200)}" /></label>
+        <label>Gap<input type="number" data-prop="style.gap" data-num value="${num(s.gap, 12)}" /></label>
+      </div>
+      <div class="row c2">
+        <label>Track color<input type="color" data-prop="style.trackBg" value="${colorVal(s.trackBg, '#334155')}" /></label>
+        <label>Votes suffix<input data-prop="style.votesSuffix" value="${esc(s.votesSuffix || '')}" /></label>
+      </div>
+      <div class="row c2">
+        <div class="check"><input type="checkbox" data-prop="style.showPct" data-check ${s.showPct !== false ? 'checked' : ''} /><span>Show %</span></div>
+        <div class="check"><input type="checkbox" data-prop="style.showVotes" data-check ${s.showVotes !== false ? 'checked' : ''} /><span>Show votes</span></div>
+      </div>`;
+  } else if (l.type === 'donut') {
+    specific = `
+      <div class="row c2">
+        <label>Value % <span class="hint-inline">— {{field}} allowed</span>
+          <input type="number" min="0" max="100" data-prop="value" data-num value="${num(l.value !== undefined ? l.value : s.value, 0)}" />
+        </label>
+        <label>Thickness<input type="number" data-prop="style.thickness" data-num value="${num(s.thickness)}" /></label>
+      </div>
+      <label>Label <span class="hint-inline">— above the ring</span>
+        <input data-prop="style.label" value="${esc(s.label || '')}" />
+      </label>
+      <label>Sub-line <span class="hint-inline">— under the %</span>
+        <input data-prop="style.sub" value="${esc(s.sub || '')}" />
+      </label>
+      ${fieldChips()}
+      <div class="row c2">
+        <label>Ring color<input type="color" data-prop="style.color" value="${colorVal(s.color, '#fbbf24')}" /></label>
+        <label>Track color<input type="color" data-prop="style.trackColor" value="${colorVal(s.trackColor, '#334155')}" /></label>
+      </div>
+      <p class="hint-inline">On air? Drive this gauge from the Control room — no re-take needed.</p>`;
+  } else if (l.type === 'shape') {
+    specific = `
+      <div class="row c2">
+        <label>Shape
+          <select data-prop="shape">${optList([['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['line', 'Line'], ['arrow', 'Arrow'], ['ring', 'Ring'], ['check', 'Check']], l.shape || 'star')}</select>
+        </label>
+        <label>Fill<input type="color" data-prop="style.bg" value="${colorVal(s.bg, '#fbbf24')}" /></label>
+      </div>
+      ${swatchRow('style.bg')}
+      <label>Stroke width <span class="hint-inline">— line / arrow / ring / check</span>
+        <input type="number" min="2" data-prop="style.strokeWidth" data-num value="${num(s.strokeWidth, 12)}" />
+      </label>`;
   }
 
   hostEl.innerHTML = `
@@ -979,8 +1152,13 @@ function handleInputEl(t) {
       setPath(l, path, t.value);
     }
     markDirty();
-    if (path === 'content' || path === 'text' || path.startsWith('style.') || path.startsWith('anim')) {
-      if (path === 'content' || path === 'text') syncFields();
+    if (path === 'content' || path === 'text') syncFields();
+    if (
+      path === 'content' || path === 'text' || path === 'data' || path === 'focus'
+      || path === 'target' || path === 'total' || path === 'targetLabel' || path === 'value'
+      || path === 'src' || path === 'shape' || path.startsWith('style.') || path.startsWith('anim')
+    ) {
+      syncFields();
       scheduleRender();
     }
     renderLayerList();
@@ -1138,10 +1316,16 @@ function addUpload(dataUrl) {
   saveUploads();
 }
 
-function dataUrlFromFile(file) {
+function dataUrlFromFile(file, onProgress) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+    };
+    reader.onload = () => {
+      if (onProgress) onProgress(1);
+      resolve(reader.result);
+    };
     reader.onerror = () => reject(new Error(`could not read ${file.name}`));
     reader.readAsDataURL(file);
   });
@@ -1159,25 +1343,48 @@ function imageDims(dataUrl) {
 async function addImageToCanvas(dataUrl, dims) {
   if (!dims) dims = await imageDims(dataUrl);
   const scale = dims && dims.w ? Math.min(1, 720 / dims.w) : 1;
-  addLayer('image', {
-    src: dataUrl,
-    geometry: dims
-      ? { w: Math.round(dims.w * scale), h: Math.round(dims.h * scale) }
-      : undefined,
-  });
+  const spec = { src: dataUrl };
+  if (dims) spec.geometry = { w: Math.round(dims.w * scale), h: Math.round(dims.h * scale) };
+  addLayer('image', spec);
+}
+
+// Canva-style upload progress: a slim bar under the Uploads heading tracks
+// each file as it is read (and again once it lands on the canvas).
+function setUpProgress(label, frac) {
+  const box = $('#upload-progress');
+  if (!box) return;
+  box.hidden = false;
+  $('#up-label').textContent = label;
+  $('#up-pct').textContent = `${Math.round(clamp(frac, 0, 1) * 100)}%`;
+  $('#up-fill').style.width = `${Math.round(clamp(frac, 0, 1) * 100)}%`;
+}
+
+function hideUpProgress(doneMsg) {
+  const box = $('#upload-progress');
+  if (!box) return;
+  if (doneMsg) setUpProgress(doneMsg, 1);
+  setTimeout(() => {
+    box.hidden = true;
+    $('#up-fill').style.width = '0%';
+  }, 1100);
 }
 
 async function uploadFiles(files) {
   const imgs = [...(files || [])].filter((f) => f.type && f.type.startsWith('image/'));
+  let done = 0;
   for (const file of imgs) {
     try {
-      const url = await dataUrlFromFile(file);
+      setUpProgress(`Uploading ${file.name}`, 0);
+      const url = await dataUrlFromFile(file, (frac) => setUpProgress(`Uploading ${file.name}`, frac));
       await addImageToCanvas(url, null);
       addUpload(url);
+      done += 1;
+      setUpProgress(`Added ${done} of ${imgs.length} — ${file.name}`, 1);
     } catch (err) {
       console.warn('upload failed:', err.message);
     }
   }
+  hideUpProgress(done ? `Uploaded ${done} image${done > 1 ? 's' : ''}` : '');
 }
 
 async function replaceSelectedImage(file) {
@@ -1230,179 +1437,66 @@ viewportEl.addEventListener('drop', (e) => {
 });
 
 // --------------------------------------------------------------- templates
+//
+// Templates live in the shared library (packages/scene-format/templates.js):
+// one source of truth for the Studio gallery AND the engine's boot-time
+// scene seeding, so both always offer the same starter pack (news + a full
+// election-night suite). A tiny inline fallback keeps the Studio usable if
+// the library script fails to load.
 
-function L(type, geometry, extra = {}, style = {}) {
-  return { type, geometry, style, ...extra };
-}
-
-function newsStrap(id) {
-  return {
-    id,
-    name: 'News Headline Strap',
-    kind: 'lower-third',
-    duration: 0,
-    fields: [
-      { key: 'headline', label: 'Headline', type: 'text', default: 'Line between Chatswood and Sydenham now open to passengers' },
-      { key: 'brand', label: 'Brand', type: 'text', default: 'ABC NEWS' },
-      { key: 'ticker', label: 'Ticker', type: 'textarea', default: 'Ukraine says it has destroyed a second strategic bridge in Russia\'s Kursk region • Rail line opens after year-long upgrade • Smith named captain for the summer Test series' },
-    ],
-    layers: [
-      L('rect', { x: 60, y: 866, w: 16, h: 84 }, { z: 1, anim: { in: { type: 'slide', dir: 'right', ms: 360 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', radius: 8 }),
-      L('rect', { x: 60, y: 866, w: 1178, h: 84 }, { z: 2, anim: { in: { type: 'slide', dir: 'right', ms: 420, delay: 60 }, out: { type: 'fade', ms: 250 } } }, { bg: 'rgba(255,255,255,0.97)', radius: 8, shadow: true }),
-      L('text', { x: 104, y: 866, w: 1100, h: 84 }, { z: 3, content: '{{headline}}', anim: { in: { type: 'slide', dir: 'right', ms: 480, delay: 180 }, out: { type: 'fade', ms: 250 } } }, { size: 40, weight: 800, color: '#0b2340', padX: 20, valign: 'center', nowrap: true }),
-      L('text', { x: 1254, y: 866, w: 200, h: 84 }, { z: 4, content: '{{brand}}', anim: { in: { type: 'pop', ms: 320, delay: 360 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', color: '#ffffff', size: 24, weight: 800, align: 'center', valign: 'center', uppercase: true, letterSpacing: 1.5, radius: 8 }),
-      L('clock', { x: 1254, y: 958, w: 200, h: 56 }, { z: 4, anim: { in: { type: 'pop', ms: 320, delay: 440 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', color: '#ffffff', size: 30, weight: 700, align: 'center', radius: 8, padX: 14, padY: 8, format: '24h' }),
-      L('ticker', { x: 0, y: 1024, w: 1920, h: 56 }, { z: 5, text: '{{ticker}}', anim: { in: { type: 'slide', dir: 'up', ms: 420, delay: 500 }, out: { type: 'fade', ms: 250 } } }, { bg: '#f4f6f9', textColor: '#0b2340', size: 28, weight: 600, speed: 75, gap: 90 }),
-    ],
-  };
-}
-
-function breakingBanner(id) {
-  return {
-    id,
-    name: 'Breaking News Banner',
-    kind: 'lower-third',
-    duration: 0,
-    fields: [
-      { key: 'headline', label: 'Headline', type: 'text', default: 'Emergency crews contain grassfires north of Melbourne' },
-      { key: 'sub', label: 'Sub-line', type: 'text', default: 'Residents advised to monitor conditions' },
-      { key: 'ticker', label: 'Ticker', type: 'textarea', default: 'Fire crews win control of grassfires north of Melbourne • Shares slide as rates rise again • Navy rescue: 12 crew winched to safety' },
-    ],
-    layers: [
-      L('text', { x: 60, y: 830, w: 320, h: 110 }, { z: 1, content: 'BREAKING', anim: { in: { type: 'pop', ms: 340 }, out: { type: 'fade', ms: 250 } } }, { bg: '#d21f2b', color: '#ffffff', size: 38, weight: 900, align: 'center', valign: 'center', uppercase: true, letterSpacing: 2.5, radius: 8, shadow: true }),
-      L('rect', { x: 396, y: 830, w: 1120, h: 110 }, { z: 2, anim: { in: { type: 'slide', dir: 'right', ms: 420, delay: 80 }, out: { type: 'fade', ms: 250 } } }, { bg: 'rgba(13,43,82,0.95)', radius: 8, shadow: true }),
-      L('text', { x: 428, y: 838, w: 1060, h: 60 }, { z: 3, content: '{{headline}}', anim: { in: { type: 'slide', dir: 'right', ms: 460, delay: 200 }, out: { type: 'fade', ms: 250 } } }, { size: 38, weight: 800, color: '#ffffff', valign: 'center', nowrap: true }),
-      L('text', { x: 428, y: 898, w: 1060, h: 36 }, { z: 3, content: '{{sub}}', anim: { in: { type: 'fade', ms: 400, delay: 320 }, out: { type: 'fade', ms: 250 } } }, { size: 25, weight: 500, color: '#c9d8ee', valign: 'center', nowrap: true }),
-      L('clock', { x: 1532, y: 830, w: 220, h: 110 }, { z: 4, anim: { in: { type: 'pop', ms: 340, delay: 380 }, out: { type: 'fade', ms: 250 } } }, { bg: '#d21f2b', color: '#ffffff', size: 44, weight: 800, align: 'center', radius: 8, format: '24h' }),
-      L('ticker', { x: 0, y: 1024, w: 1920, h: 56 }, { z: 5, text: '{{ticker}}', anim: { in: { type: 'slide', dir: 'up', ms: 420, delay: 460 }, out: { type: 'fade', ms: 250 } } }, { bg: '#f4f6f9', textColor: '#0b2340', size: 28, weight: 600, speed: 75, gap: 90, label: 'LIVE', labelBg: '#d21f2b', labelColor: '#ffffff' }),
-    ],
-  };
-}
-
-function twoLineStrap(id) {
-  return {
-    id,
-    name: 'Headline + Location Strap',
-    kind: 'lower-third',
-    duration: 0,
-    fields: [
-      { key: 'headline', label: 'Headline', type: 'text', default: 'Thousands gather for climate rally through city streets' },
-      { key: 'location', label: 'Location', type: 'text', default: 'Brisbane, QLD' },
-    ],
-    layers: [
-      L('rect', { x: 60, y: 852, w: 16, h: 96 }, { z: 1, anim: { in: { type: 'slide', dir: 'right', ms: 360 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', radius: 8 }),
-      L('rect', { x: 60, y: 852, w: 1100, h: 96 }, { z: 2, anim: { in: { type: 'slide', dir: 'right', ms: 420, delay: 60 }, out: { type: 'fade', ms: 250 } } }, { bg: 'rgba(13,43,82,0.93)', radius: 8, shadow: true }),
-      L('text', { x: 100, y: 852, w: 1040, h: 96 }, { z: 3, content: '{{headline}}', anim: { in: { type: 'slide', dir: 'right', ms: 460, delay: 170 }, out: { type: 'fade', ms: 250 } } }, { size: 42, weight: 800, color: '#ffffff', padX: 16, valign: 'center', nowrap: true }),
-      L('rect', { x: 60, y: 956, w: 1100, h: 52 }, { z: 2, anim: { in: { type: 'slide', dir: 'right', ms: 420, delay: 260 }, out: { type: 'fade', ms: 250 } } }, { bg: 'rgba(17,82,163,0.85)', radius: 8 }),
-      L('text', { x: 100, y: 956, w: 1040, h: 52 }, { z: 3, content: '{{location}}', anim: { in: { type: 'slide', dir: 'right', ms: 420, delay: 330 }, out: { type: 'fade', ms: 250 } } }, { size: 27, weight: 600, color: '#dbeafe', valign: 'center', uppercase: true, letterSpacing: 1.5, nowrap: true }),
-      L('clock', { x: 1180, y: 852, w: 200, h: 96 }, { z: 4, anim: { in: { type: 'pop', ms: 320, delay: 400 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', color: '#ffffff', size: 38, weight: 800, align: 'center', radius: 8, format: '24h' }),
-    ],
-  };
-}
-
-function fullFrameHeadline(id) {
-  return {
-    id,
-    name: 'Full Screen Headline',
-    kind: 'full-frame',
-    duration: 0,
-    fields: [
-      { key: 'headline', label: 'Headline', type: 'textarea', default: 'FEDERAL BUDGET: Surplus bigger than expected as spending shifts to housing' },
-      { key: 'sub', label: 'Sub-line', type: 'text', default: 'Treasurer says cost-of-living relief is targeted and temporary' },
-    ],
-    layers: [
-      L('rect', { x: 0, y: 0, w: 1920, h: 1080 }, { z: 1, anim: { in: { type: 'fade', ms: 300 }, out: { type: 'fade', ms: 250 } } }, { bg: '#0d2b52' }),
-      L('rect', { x: 0, y: 0, w: 1920, h: 10 }, { z: 2, anim: { in: { type: 'slide', dir: 'left', ms: 500 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b' }),
-      L('text', { x: 120, y: 110, w: 170, h: 62 }, { z: 3, content: 'LIVE', anim: { in: { type: 'pop', ms: 300, delay: 120 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b', color: '#ffffff', size: 26, weight: 800, align: 'center', valign: 'center', radius: 6, letterSpacing: 2 }),
-      L('clock', { x: 1640, y: 110, w: 160, h: 62 }, { z: 3, anim: { in: { type: 'pop', ms: 300, delay: 180 }, out: { type: 'fade', ms: 200 } } }, { bg: 'rgba(255,255,255,0.12)', color: '#ffffff', size: 30, weight: 700, align: 'center', radius: 6, format: '24h' }),
-      L('text', { x: 120, y: 380, w: 1680, h: 300 }, { z: 4, content: '{{headline}}', anim: { in: { type: 'slide', dir: 'up', ms: 520, delay: 240 }, out: { type: 'fade', ms: 250 } } }, { size: 92, weight: 900, color: '#ffffff', lineHeight: 1.08, valign: 'center' }),
-      L('text', { x: 124, y: 712, w: 1680, h: 70 }, { z: 4, content: '{{sub}}', anim: { in: { type: 'slide', dir: 'up', ms: 460, delay: 400 }, out: { type: 'fade', ms: 250 } } }, { size: 34, weight: 500, color: '#9db8dc', valign: 'center' }),
-    ],
-  };
-}
-
-function guestTitle(id) {
-  return {
-    id,
-    name: 'Guest Title Lower Third',
-    kind: 'lower-third',
-    duration: 0,
-    fields: [
-      { key: 'name', label: 'Name', type: 'text', default: 'Dr Anne Nguyen' },
-      { key: 'title', label: 'Title', type: 'text', default: 'Chief economist, Meridian Capital' },
-    ],
-    layers: [
-      L('rect', { x: 80, y: 900, w: 14, h: 110 }, { z: 1, anim: { in: { type: 'slide', dir: 'right', ms: 340 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', radius: 6 }),
-      L('rect', { x: 80, y: 900, w: 620, h: 110 }, { z: 2, anim: { in: { type: 'slide', dir: 'right', ms: 400, delay: 60 }, out: { type: 'fade', ms: 250 } } }, { bg: 'rgba(13,43,82,0.9)', radius: 6, shadow: true }),
-      L('text', { x: 112, y: 908, w: 560, h: 62 }, { z: 3, content: '{{name}}', anim: { in: { type: 'slide', dir: 'right', ms: 440, delay: 180 }, out: { type: 'fade', ms: 250 } } }, { size: 40, weight: 800, color: '#ffffff', valign: 'center', nowrap: true }),
-      L('text', { x: 112, y: 972, w: 560, h: 34 }, { z: 3, content: '{{title}}', anim: { in: { type: 'slide', dir: 'right', ms: 400, delay: 280 }, out: { type: 'fade', ms: 250 } } }, { size: 24, weight: 500, color: '#9db8dc', valign: 'center', uppercase: true, letterSpacing: 1, nowrap: true }),
-      L('text', { x: 716, y: 900, w: 110, h: 110 }, { z: 4, content: 'FC', anim: { in: { type: 'pop', ms: 320, delay: 360 }, out: { type: 'fade', ms: 250 } } }, { bg: '#1152a3', color: '#ffffff', size: 34, weight: 800, align: 'center', valign: 'center', radius: 6 }),
-    ],
-  };
-}
-
-function pollResults(id) {
-  return {
-    id,
-    name: 'Poll Results Panel',
-    kind: 'full-frame',
-    duration: 0,
-    fields: [
-      { key: 'question', label: 'Question', type: 'text', default: 'Should the voting age be lowered to 16?' },
-      { key: 'yesPct', label: 'Yes %', type: 'number', default: 62 },
-      { key: 'noPct', label: 'No %', type: 'number', default: 38 },
-      { key: 'responses', label: 'Meta line', type: 'text', default: '14,203 responses · updated live' },
-    ],
-    layers: [
-      L('rect', { x: 0, y: 0, w: 1920, h: 1080 }, { z: 1, anim: { in: { type: 'fade', ms: 300 }, out: { type: 'fade', ms: 250 } } }, { bg: '#0d2b52' }),
-      L('rect', { x: 0, y: 0, w: 1920, h: 10 }, { z: 2, anim: { in: { type: 'slide', dir: 'left', ms: 500 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b' }),
-      L('text', { x: 120, y: 96, w: 160, h: 58 }, { z: 3, content: 'LIVE', anim: { in: { type: 'pop', ms: 300, delay: 100 }, out: { type: 'fade', ms: 200 } } }, { bg: '#d21f2b', color: '#ffffff', size: 25, weight: 800, align: 'center', valign: 'center', radius: 6, letterSpacing: 2 }),
-      L('clock', { x: 1640, y: 96, w: 160, h: 58 }, { z: 3, anim: { in: { type: 'pop', ms: 300, delay: 160 }, out: { type: 'fade', ms: 200 } } }, { bg: 'rgba(255,255,255,0.12)', color: '#ffffff', size: 29, weight: 700, align: 'center', radius: 6, format: '24h' }),
-      L('text', { x: 120, y: 190, w: 1680, h: 150 }, { z: 4, content: '{{question}}', anim: { in: { type: 'slide', dir: 'up', ms: 480, delay: 220 }, out: { type: 'fade', ms: 250 } } }, { size: 64, weight: 800, color: '#ffffff', valign: 'center' }),
-      L('text', { x: 124, y: 344, w: 1680, h: 44 }, { z: 4, content: '{{responses}}', anim: { in: { type: 'fade', ms: 400, delay: 360 }, out: { type: 'fade', ms: 250 } } }, { size: 26, weight: 500, color: '#9db8dc', valign: 'center' }),
-      L('progress', { x: 120, y: 470, w: 1680, h: 150 }, { z: 5, value: '{{yesPct}}', anim: { in: { type: 'slide', dir: 'up', ms: 460, delay: 420 }, out: { type: 'fade', ms: 250 } } }, { label: 'YES', trackBg: 'rgba(255,255,255,0.16)', fillBg: '#1152a3', color: '#ffffff', size: 28, weight: 800, radius: 10, showPercent: true, barH: 46, gap: 12 }),
-      L('progress', { x: 120, y: 650, w: 1680, h: 150 }, { z: 5, value: '{{noPct}}', anim: { in: { type: 'slide', dir: 'up', ms: 460, delay: 520 }, out: { type: 'fade', ms: 250 } } }, { label: 'NO', trackBg: 'rgba(255,255,255,0.16)', fillBg: '#d21f2b', color: '#ffffff', size: 28, weight: 800, radius: 10, showPercent: true, barH: 46, gap: 12 }),
-      L('text', { x: 120, y: 860, w: 1680, h: 40 }, { z: 6, content: 'Drag the sliders in the Control room to drive these bars live.', anim: { in: { type: 'fade', ms: 400, delay: 640 }, out: { type: 'fade', ms: 250 } } }, { size: 22, weight: 500, color: '#5f7ba6', valign: 'center' }),
-    ],
-  };
-}
-
-function blankCanvas(id) {
-  return {
-    id,
-    name: 'Untitled scene',
-    kind: 'lower-third',
-    duration: 0,
-    fields: [{ key: 'headline', label: 'Headline', type: 'text', default: '' }],
-    layers: [
-      L('text', { x: 560, y: 470, w: 800, h: 120 }, { z: 1, content: 'Your headline here — edit me', anim: { in: { type: 'fade', ms: 400 }, out: { type: 'fade', ms: 300 } } }, { size: 72, weight: 800, color: '#ffffff', align: 'center', valign: 'center' }),
-    ],
-  };
-}
-
-const TEMPLATES = [
-  { id: 'news-strap', name: 'News Headline Strap', desc: 'ABC-style white strap, brand chip, live clock and ticker — the classic evening-bulletin look.', make: newsStrap, thumb: ['#1152a3', '#f4f6f9', '#d21f2b'] },
-  { id: 'breaking-banner', name: 'Breaking News Banner', desc: 'Red BREAKING chip, navy headline bar, sub-line, clock and LIVE ticker.', make: breakingBanner, thumb: ['#d21f2b', '#0d2b52', '#f4f6f9'] },
-  { id: 'two-line', name: 'Headline + Location', desc: 'Two-line strap with headline and uppercase location strip.', make: twoLineStrap, thumb: ['#0d2b52', '#1152a3', '#dbeafe'] },
-  { id: 'full-frame', name: 'Full Screen Headline', desc: 'Full-frame breaking headline with LIVE chip and clock.', make: fullFrameHeadline, thumb: ['#0d2b52', '#d21f2b', '#ffffff'] },
-  { id: 'guest', name: 'Guest Title', desc: 'Name + title lower third for interviews.', make: guestTitle, thumb: ['#1152a3', '#0d2b52', '#9db8dc'] },
-  { id: 'progress-poll', name: 'Poll Results Panel', desc: 'Live poll with animated YES/NO progress bars — drive the sliders from Control.', make: pollResults, thumb: ['#0d2b52', '#1152a3', '#d21f2b'] },
-  { id: 'blank', name: 'Blank Canvas', desc: 'One text layer — build it your way.', make: blankCanvas, thumb: ['#101828', '#1c2a44', '#3b82f6'] },
+const TEMPLATES = (window.ForgeCastTemplates && window.ForgeCastTemplates.TEMPLATES) || [
+  {
+    id: 'blank',
+    cat: 'General',
+    name: 'Blank Canvas',
+    desc: 'One text layer — build it your way.',
+    thumb: ['#101828', '#1c2a44', '#3b82f6'],
+    make: (id) => ({
+      id,
+      name: 'Untitled scene',
+      kind: 'lower-third',
+      duration: 0,
+      fields: [{ key: 'headline', label: 'Headline', type: 'text', default: '' }],
+      layers: [
+        { type: 'text', z: 1, geometry: { x: 560, y: 470, w: 800, h: 120 }, content: 'Your headline here — edit me',
+          style: { size: 72, weight: 800, color: '#ffffff', align: 'center', valign: 'center' },
+          anim: { in: { type: 'fade', ms: 400 }, out: { type: 'fade', ms: 300 } } },
+      ],
+    }),
+  },
 ];
 
 function renderTemplateGrid() {
-  $('#template-grid').innerHTML = TEMPLATES.map((t, i) => `
-    <button class="tpl-card" data-tpl="${i}">
-      <div class="tpl-thumb" style="background:${t.thumb[0]}">
-        <div class="mini" style="left:8%;top:30%;width:52%;height:26%;background:${t.thumb[1]};border-radius:4px"></div>
-        <div class="mini" style="left:64%;top:30%;width:26%;height:26%;background:${t.thumb[2]};border-radius:4px"></div>
-        <div class="mini" style="left:0;bottom:0;width:100%;height:18%;background:${t.thumb[1]};opacity:.85"></div>
-      </div>
-      <div class="tpl-body">
-        <div class="tpl-name">${esc(t.name)}</div>
-        <div class="tpl-desc">${esc(t.desc)}</div>
-      </div>
-    </button>`).join('');
+  const CAT_ORDER = ['News', 'Election Night', 'Election Overlays', 'General'];
+  const byCat = new Map();
+  TEMPLATES.forEach((t, i) => {
+    const cat = t.cat || 'General';
+    if (!byCat.has(cat)) byCat.set(cat, []);
+    byCat.get(cat).push({ t, i });
+  });
+  const cats = [...byCat.keys()].sort((a, b) => {
+    const ia = CAT_ORDER.indexOf(a);
+    const ib = CAT_ORDER.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  $('#template-grid').innerHTML = cats
+    .map((cat) => `
+      <div class="tpl-cat">${esc(cat)}</div>
+      <div class="tpl-cat-grid">
+        ${byCat.get(cat).map(({ t, i }) => `
+          <button class="tpl-card" data-tpl="${i}">
+            <div class="tpl-thumb" style="background:${t.thumb[0]}">
+              <div class="mini" style="left:8%;top:30%;width:52%;height:26%;background:${t.thumb[1]};border-radius:4px"></div>
+              <div class="mini" style="left:64%;top:30%;width:26%;height:26%;background:${t.thumb[2]};border-radius:4px"></div>
+              <div class="mini" style="left:0;bottom:0;width:100%;height:18%;background:${t.thumb[1]};opacity:.85"></div>
+            </div>
+            <div class="tpl-body">
+              <div class="tpl-name">${esc(t.name)}</div>
+              <div class="tpl-desc">${esc(t.desc)}</div>
+            </div>
+          </button>`).join('')}
+      </div>`)
+    .join('');
 }
 
 function newFromTemplate(tpl) {

@@ -40,10 +40,16 @@
         <button data-add="text" title="Add a text block">A<span>Text</span></button>
         <button data-add="rect" title="Add a shape / bar">▭<span>Shape</span></button>
         <button data-add="ellipse" title="Add a circle / oval">◯<span>Ellipse</span></button>
+        <button data-add="shape" title="Add a vector shape — triangle, star, check, arrow…">★<span>Shape+</span></button>
         <button data-add="image" title="Add an image">▦<span>Image</span></button>
         <button data-add="progress" title="Add a progress bar — drive it live from Control">▤<span>Bar</span></button>
         <button data-add="clock" title="Add a live clock">◷<span>Clock</span></button>
         <button data-add="ticker" title="Add a news ticker">≡<span>Ticker</span></button>
+        <button data-add="map" title="Add a US-states election map cartogram">⬚<span>Map</span></button>
+        <button data-add="seats" title="Add a parliament hemicycle — one dot per seat">◠<span>Seats</span></button>
+        <button data-add="evbar" title="Add an electoral-votes counter with a win marker">▬<span>EV Bar</span></button>
+        <button data-add="results" title="Add race result rows — name, party, %, votes">☰<span>Results</span></button>
+        <button data-add="donut" title="Add a turnout gauge — live-patchable from Control">◎<span>Donut</span></button>
         <button id="upload-btn" title="Upload images from this computer">⬆<span>Upload</span></button>
       </div>
       <input type="file" id="upload-input" accept="image/*" multiple hidden />
@@ -56,6 +62,10 @@
       </div>
 
       <h2>Uploads <span class="hint-inline">kept in this browser</span></h2>
+      <div id="upload-progress" class="upload-progress" hidden>
+        <div class="up-head"><span id="up-label">Uploading…</span><span id="up-pct">0%</span></div>
+        <div class="up-bar"><div class="up-fill" id="up-fill"></div></div>
+      </div>
       <div id="uploads-grid" class="uploads-grid"></div>
       <p class="hint" id="uploads-empty">Drop image files onto the canvas or hit Upload — click a thumbnail to add it again.</p>
 
@@ -102,6 +112,13 @@
     </div>
   </div>
 
+  <script src="/studio/templates-news.js"></script>
+  <script src="/studio/templates-boards-a.js"></script>
+  <script src="/studio/templates-boards-b.js"></script>
+  <script src="/studio/templates-overlays-a.js"></script>
+  <script src="/studio/templates-overlays-b.js"></script>
+  <script src="/studio/templates-general.js"></script>
+  <script src="/studio/templates.js"></script>
   <script src="/overlay/renderer.js"></script>
   <script src="/studio/app.js"></script>
 </body>

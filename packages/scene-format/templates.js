@@ -1,21 +1,42 @@
 'use strict';
 
 /**
- * ForgeCast Template Library
+ * ForgeCast Template Library — orchestrator.
  *
- * The single source of truth for every bundled starter template. Used by:
- *   - the Studio (browser): window.ForgeCastTemplates.TEMPLATES feeds the
- *     "Start from a template" gallery, grouped by category;
- *   - the Engine (node): any template missing from the scene store is
- *     (re-)seeded at boot, so upgrades add new scenes automatically.
+ * Merges the per-category template parts (templates-news, templates-boards-a/b,
+ * templates-overlays-a/b) into the single TEMPLATES array that the Studio
+ * gallery and the Engine seeder consume. Order is significant: news, election
+ * night boards, election overlays, general.
  *
- * Works in both environments: CommonJS for node, window global for browsers.
+ * Works in both environments: CommonJS for node, window global for browsers
+ * (each part file registers itself into window.ForgeCastTemplateParts and
+ * must be loaded before this file).
  */
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.ForgeCastTemplates = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
-  function L(type, geometry, extra = {}, style = {}) {
-    return { type, geometry, style, ...extra };
+  const parts =
+    typeof module === 'object' && module.exports
+      ? [
+          require('./templates-news'),
+          require('./templates-boards-a'),
+          require('./templates-boards-b'),
+          require('./templates-overlays-a'),
+          require('./templates-overlays-b'),
+          require('./templates-general'),
+        ]
+      : ((typeof self !== 'undefined' && self.ForgeCastTemplateParts) || []);
+
+  const TEMPLATES = [];
+  for (const part of parts) {
+    if (!Array.isArray(part)) throw new Error('template part is not an array');
+    TEMPLATES.push(...part);
   }
+
+  const ids = new Set(TEMPLATES.map((t) => t.id));
+  if (ids.size !== TEMPLATES.length) throw new Error('duplicate template id');
+
+  return { TEMPLATES };
+});

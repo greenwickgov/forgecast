@@ -28,7 +28,7 @@ contains no third-party proprietary code.
 | Module | Path | What it does |
 | ------ | ---- | ------------ |
 | **Engine** | `apps/engine` | Playout server: scene store, playout state machine, REST + WebSocket control API, and the on-air overlay page you add as a browser source. |
-| **Studio** | `apps/studio` | Canva-style scene designer: drag, resize and rotate layers on a 1920×1080 canvas, snap guides, undo/redo, broadcast templates (news straps, breaking banners, tickers, live clocks, live poll bars), auto-shrink text, image uploads with a persistent uploads panel (button, drag-and-drop, thumbnails), text presets, stage alignment tools, quick color swatches, and a live animation preview through the same renderer used on air. |
+| **Studio** | `apps/studio` | Canva-style scene designer: drag, resize and rotate layers on a 1920×1080 canvas, snap guides, undo/redo, broadcast templates (news straps, breaking banners, tickers, live clocks, live poll bars) plus a full election-night suite (US map cartogram, state results, EV counter, winner projections, parliament seat arcs, turnout gauges, 3D intros, race-call straps), auto-shrink text, image uploads with a persistent uploads panel (button, drag-and-drop, thumbnails, progress bars), vector shapes, 3D layer tilt and extruded text, text presets, stage alignment tools, quick color swatches, and a live animation preview through the same renderer used on air. |
 | **Control** | `apps/control` | Operator app: rundown list, per-item field editing, CUE / TAKE / OUT / CLEAR / NEXT transport, on-air status badge, live on-air preview panel, and live progress-bar sliders that nudge graphics on air without re-taking. |
 | **Scene format** | `packages/scene-format` | The JSON contract shared by every app: schema, validator, template resolver, example scenes. |
 | **Newsroom** | `apps/newsroom` | Rundown store that publishes rundowns to the engine — the hand-off point for newsroom-style workflows. |
@@ -70,11 +70,20 @@ Go on air in 60 seconds:
    progress bars (try **Poll Results Panel**) grow **Live graphics** sliders
    once on air — drag them and the bars move without a re-take.
 
-The engine seeds nine broadcast templates on first run, including an
-ABC News Australia-style headline strap (white strap, brand chip, live
-clock, scrolling ticker) and a live poll panel with animated progress bars.
-The template is an homage for demo purposes —
-ABC and other broadcaster marks belong to their owners, so swap the brand
+The engine seeds thirty-one broadcast templates on first run — a news pack
+(an ABC News Australia-style headline strap with white strap, brand chip,
+live clock and scrolling ticker, plus a live poll panel with animated
+progress bars) and a full **election-night pack**: a CNN-style war-room map
+board with the 50-state cartogram and the 270-to-win counter, state results
+detail, a winner projection card, a head-to-head split, a 3D title intro,
+parliament seat-count arcs, a leaders studio wall, turnout gauges, and a
+dedicated election-overlay set for playing over live video — exit poll
+panel, swing meter, district result bug, ballot measure YES/NO bars,
+too-close-to-call strap, precincts reporting donut, analyst strap, EV road
+strip, seat count strip, a 3D winner reveal and a 3D battleground map
+screen. Demo defaults use
+fictional candidates and clearly synthetic numbers; the ABC homage is for
+demo purposes — broadcaster marks belong to their owners, so swap the brand
 field for your own before going to air.
 
 Docker instead of npm:

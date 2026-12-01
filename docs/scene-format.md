@@ -40,6 +40,12 @@ scales the stage to fit any window.
 | `clock`   | live clock     | `format` (`24h`/`12h`), `seconds`, `tz` (minutes east of UTC, blank = viewer local time) + any text style keys for the chip |
 | `ticker`  | marquee band   | `bg`, `textColor`, `size`, `weight`, `speed` (px/s), `gap`, `label`, `labelBg`, `labelColor`, `radius`; text in layer `text` |
 | `progress`| label + fill bar | `label` (left chip, `{{field}}` allowed), `labelColor`, `trackBg`, `fillBg`, `color`, `size`, `weight`, `radius`, `barH` (px), `gap`, `showPercent` |
+| `map`     | US-states election cartogram | `demColor`, `repColor`, `indColor`, `libColor`, `grnColor`, `tossColor`, `tileGap`, `radius`, `legend`, `legendSize` (state data in layer `data`, highlight in `focus`) |
+| `seats`   | parliament hemicycle | `rows`, `legend`, `legendSize`, `legendColor`, `showMajority`, `centerLabel`, `centerSize`, `centerColor` (party data in layer `data`) |
+| `evbar`   | electoral-votes / seats scale | `trackBg`, `barH`, `radius`, `labelSize`, `textColor`, `markerColor`, `showEnds`, `showMarker`; threshold in layer `target`, full scale in `total`, marker label in `targetLabel` |
+| `results` | race result rows | `size`, `nameW`, `gap`, `trackBg`, `nameColor`, `pctW`, `pctColor`, `votesW`, `votesColor`, `votesSuffix`, `showPct`, `showVotes`, `winColor` (rows in layer `data`) |
+| `donut`   | percentage gauge | `color`, `trackColor`, `thickness`, `centerSize`, `centerColor`, `subSize`, `label`, `labelSize`, `sub` — value in layer `value`, live-patchable like `progress` |
+| `shape`   | vector shape | `bg` (fill / stroke), `strokeWidth`; kind in layer `shape`: `triangle`, `diamond`, `star`, `line`, `arrow`, `ring`, `check` |
 
 Common layer keys:
 
@@ -52,8 +58,43 @@ Common layer keys:
 | `anim.in` / `anim.out` | `{ type: none\|fade\|slide\|pop, dir: left\|right\|up\|down, ms }` — `anim.in` also accepts `delay` (ms) for staggered broadcast builds |
 | `content`  | text content, supports `{{field}}` |
 | `text`     | ticker marquee text, supports `{{field}}` |
-| `src`      | image URL, supports `{{field}}` |
-| `value`    | progress fill percentage 0–100; number or `{{field}}`. The fill animates on take and can be changed live via the patch API |
+| `src`      | image URL, supports `{{field}}` (an empty src renders an IMAGE placeholder, never a broken icon) |
+| `value`    | progress / donut fill percentage 0–100; number or `{{field}}`. The fill animates on take and can be changed live via the patch API |
+| `data`     | map / seats / evbar / results compact data string, supports `{{field}}` — see below |
+| `focus`    | map layers: state abbreviation(s) to ring-highlight, supports `{{field}}` |
+| `target` / `total` / `targetLabel` | evbar layers: win threshold (270), full scale (538) and the marker chip text |
+| `shape`    | shape layers: which kind to draw |
+
+### 3D tilt and extruded text (any layer)
+
+Any layer can be tilted in perspective for the studio-video-wall look:
+`style.rx` / `style.ry` are degrees of rotateX / rotateY applied inside a
+`perspective(1200px)` transform, stacked on top of the regular 2D `rotation`.
+Text layers can additionally set `style.extrude: true` (with optional
+`style.extrudeDepth` and `style.extrudeColor`) to render a broadcast-style
+3D extruded title.
+
+## Election widget data formats
+
+The election layers take compact operator-friendly strings (every one of
+them may contain `{{field}}` placeholders so the Control room drives them):
+
+| Layer  | `data` format | Example |
+| ------ | ------------- | ------- |
+| `map`    | `AB:party` per state, `;`-separated. UPPERCASE party = called (solid), lowercase = leading (dimmed), `T` = toss-up. `AB` is any of the 50 states + DC | `AZ:T;CA:D;TX:R;ga:r` |
+| `seats`  | `NAME:seats:#color` per party, `;`-separated, drawn left→right in order | `LIB:160:#d21f2b;CON:119:#1b3a70` |
+| `evbar`  | same format as `seats`; segments are drawn to scale against `total` with a marker at `target` | `DEM:268:#2e5fce;REP:213:#d0342c` |
+| `results`| one row per line: `Name\|Party\|pct\|votes\|#color\|won` — `won` = `1` adds a green ✓ | `MORGAN\|DEM\|51.2\|268\|#2e5fce\|1` |
+
+The Studio palette adds matching buttons (Map, Seats, EV Bar, Results,
+Donut, Shape+) and the template gallery ships a full election-night suite:
+US map board, state results detail, EV counter, winner projection,
+head-to-head, 3D intro, parliament seat count, leaders wall, turnout gauge,
+plus a dedicated **Election Overlays** category for playout over live video:
+election strap, race-call banner, results ticker, exit poll panel, swing
+meter, district result bug, ballot measure result, too-close-to-call strap,
+precincts reporting bug, analyst strap, EV road strip, seat count strip,
+a 3D winner reveal and a 3D battleground map screen.
 
 Text layers auto-shrink their font until the content fits the box
 (`style.fitText: false` to disable) — strap headlines never overflow.
@@ -120,5 +161,8 @@ which can sit anywhere on the stage (news straps combine one with a clock).
 }
 ```
 
-More examples live in `packages/scene-format/examples/` — they double as the
-templates the engine seeds into a fresh install.
+More examples live in `packages/scene-format/examples/`; the full starter
+pack (news + election) lives in `packages/scene-format/templates.js` and is
+seeded into the store at boot — the engine adds any template that is missing
+from the store on every start, so upgrades deliver new scenes without
+touching the ones you have edited.

@@ -52,7 +52,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["rect", "ellipse", "text", "image", "clock", "ticker", "progress"] },
+        "type": { "enum": ["rect", "ellipse", "text", "image", "clock", "ticker", "progress", "map", "seats", "evbar", "results", "donut", "shape"] },
         "z": { "type": "number" },
         "hidden": { "type": "boolean", "description": "Hidden layers are skipped by the renderer." },
         "rotation": { "type": "number", "description": "Degrees clockwise, rotated around the layer center." },
@@ -69,6 +69,11 @@
         "content": { "type": "string", "description": "Text layers: supports {{field}} placeholders." },
         "src": { "type": "string", "description": "Image layers: URL, may contain {{field}} placeholders." },
         "text": { "type": "string", "description": "Ticker layers: marquee text, supports {{field}} placeholders." },
+        "data": { "type": "string", "description": "Map/seats/evbar/results layers: compact data string, supports {{field}} placeholders." },
+        "focus": { "type": "string", "description": "Map layers: state abbreviations to highlight ({{field}} allowed)." },
+        "target": { "type": ["number", "string"], "description": "evbar layers: winning threshold (e.g. 270), {{field}} allowed." },
+        "total": { "type": ["number", "string"], "description": "evbar layers: full scale (e.g. 538), {{field}} allowed." },
+        "shape": { "type": "string", "description": "Shape layers: triangle | diamond | star | line | arrow | ring | check." },
         "value": {
           "type": ["number", "string"],
           "description": "Progress layers: fill percentage 0-100; numbers or {{field}} placeholders. Live-updatable via the patch API."

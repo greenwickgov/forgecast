@@ -25,6 +25,7 @@ const {
   renderTemplate,
   normalizeScene,
   applyPatches,
+  templates,
 } = require('@forgecast/scene-format');
 
 const PORT = Number(process.env.PORT || 8000);
@@ -65,6 +66,29 @@ function loadScenes() {
   } catch (err) {
     console.warn('[engine] could not seed example scenes:', err.message);
   }
+}
+
+/**
+ * Seed any bundled template scene that is missing from the store (runs on
+ * every boot, so engine upgrades add new templates — like the election
+ * pack — without touching scenes the user has already edited).
+ */
+function seedTemplates() {
+  if (!templates || !Array.isArray(templates.TEMPLATES)) return 0;
+  let added = 0;
+  for (const t of templates.TEMPLATES) {
+    if (!t || !t.id || typeof t.make !== 'function') continue;
+    if (!scenes[t.id]) {
+      try {
+        scenes[t.id] = normalizeScene(t.make(t.id));
+        added += 1;
+      } catch (err) {
+        console.warn(`[engine] could not seed template ${t.id}:`, err.message);
+      }
+    }
+  }
+  if (added) saveScenes();
+  return added;
 }
 
 // ---------------------------------------------------------------------------
@@ -165,6 +189,13 @@ const STATIC = {
   '/studio/index.html': path.join(APPS_ROOT, 'studio', 'index.html'),
   '/studio/app.js': path.join(APPS_ROOT, 'studio', 'app.js'),
   '/studio/style.css': path.join(APPS_ROOT, 'studio', 'style.css'),
+  '/studio/templates.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates.js'),
+  '/studio/templates-news.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-news.js'),
+  '/studio/templates-boards-a.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-boards-a.js'),
+  '/studio/templates-boards-b.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-boards-b.js'),
+  '/studio/templates-overlays-a.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-overlays-a.js'),
+  '/studio/templates-overlays-b.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-overlays-b.js'),
+  '/studio/templates-general.js': path.join(REPO_ROOT, 'packages', 'scene-format', 'templates-general.js'),
   '/control': path.join(APPS_ROOT, 'control', 'index.html'),
   '/control/': path.join(APPS_ROOT, 'control', 'index.html'),
   '/control/index.html': path.join(APPS_ROOT, 'control', 'index.html'),
@@ -363,6 +394,7 @@ server.on('upgrade', (req, socket, head) => {
 // Start ---------------------------------------------------------------------
 
 loadScenes();
+seedTemplates();
 playout.on('change', () => broadcastState());
 
 if (require.main === module) {

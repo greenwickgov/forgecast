@@ -8,7 +8,10 @@ const {
   renderTemplate,
   normalizeScene,
   applyPatches,
+  templates,
 } = require('@forgecast/scene-format');
+
+const { TEMPLATES } = templates;
 
 test('playout state: clear → cued → on_air → clear', () => {
   const p = new PlayoutState();
@@ -166,4 +169,45 @@ test('normalizeScene normalizes layer geometry, styles and anim delays', () => {
   assert.equal(l.anim.in.delay, 120);
   assert.equal(l.anim.out.type, 'fade'); // bogus type falls back safely
   assert.equal(l.anim.out.delay, undefined); // out phase has no delay
+});
+
+test('every bundled template (news + election pack) validates cleanly', () => {
+  assert.ok(Array.isArray(TEMPLATES) && TEMPLATES.length >= 19, `got ${TEMPLATES.length} templates`);
+  const ids = new Set(TEMPLATES.map((t) => t.id));
+  assert.equal(ids.size, TEMPLATES.length, 'template ids are unique');
+  for (const t of TEMPLATES) {
+    const scene = normalizeScene(t.make(`tpl-${t.id}`));
+    const v = validateScene(scene);
+    assert.deepEqual(v, { ok: true, errors: [] }, `template ${t.id} should validate`);
+    if (scene.kind === 'ticker') {
+      assert.ok(scene.ticker && scene.ticker.label, `ticker template ${t.id} has a label`);
+    } else {
+      assert.ok(scene.layers.length > 0, `template ${t.id} has layers`);
+      scene.layers.forEach((l, i) => {
+        assert.ok(l.geometry.w > 0 && l.geometry.h > 0, `template ${t.id} layer ${i} has size`);
+      });
+    }
+    assert.ok(Array.isArray(scene.fields) && scene.fields.length > 0, `template ${t.id} exposes fields`);
+  }
+});
+
+test('election layer types validate', () => {
+  const scene = {
+    id: 'x',
+    name: 'X',
+    kind: 'full-frame',
+    layers: [
+      { type: 'map', geometry: { x: 0, y: 0, w: 800, h: 500 }, data: 'CA:D;TX:R;PA:T', focus: 'PA' },
+      { type: 'seats', geometry: { x: 0, y: 500, w: 600, h: 400 }, data: 'LIB:160:#d21f2b;CON:119:#1b3a70' },
+      { type: 'evbar', geometry: { x: 0, y: 900, w: 800, h: 100 }, data: 'DEM:237:#2e5fce', target: 270, total: 538 },
+      { type: 'results', geometry: { x: 800, y: 0, w: 600, h: 300 }, data: 'A|DEM|51.2|268|#2e5fce|1\nB|REP|47.5|213|#d0342c|' },
+      { type: 'donut', geometry: { x: 800, y: 300, w: 300, h: 300 }, value: '{{turnout}}' },
+      { type: 'shape', geometry: { x: 800, y: 600, w: 200, h: 200 }, shape: 'star' },
+    ],
+  };
+  assert.deepEqual(validateScene(scene), { ok: true, errors: [] });
+  assert.equal(
+    validateScene({ id: 'y', name: 'Y', layers: [{ type: 'map' }] }).ok,
+    true,
+  );
 });

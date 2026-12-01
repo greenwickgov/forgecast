@@ -16,20 +16,32 @@
  *   ticker   — a marquee news ticker inside the layer bounds
  *   progress — a label + horizontal bar (polls, results, meters); its value
  *              can be updated live on air through the engine's patch API
+ *   map      — US-states tile cartogram coloured per party (election nights)
+ *   seats    — parliament hemicycle arc with one dot per seat
+ *   evbar    — electoral-votes / seats scale bar with a "270 to win" marker
+ *   results  — race result rows: name | party | % | votes | color | called
+ *   donut    — animated percentage gauge (turnout meters)
+ *   shape    — vector shapes (triangle, star, check, arrow, line, ring, diamond)
  *
  * Every layer supports in/out animations (none, fade, slide, pop) with an
- * optional entrance delay for staggered broadcast-style builds.
+ * optional entrance delay for staggered broadcast-style builds. Any layer can
+ * be tilted in 3D (style.rx / style.ry) and text can be extruded
+ * (style.extrude) for broadcast-style 3D title cards.
  *
  * This module is the single source of truth for validation and template
  * rendering. It is dependency-free so every app in the suite can use it.
  */
 
 const KINDS = ['lower-third', 'full-frame', 'ticker', 'wall'];
-const LAYER_TYPES = ['rect', 'ellipse', 'text', 'image', 'clock', 'ticker', 'progress'];
+const LAYER_TYPES = [
+  'rect', 'ellipse', 'text', 'image', 'clock', 'ticker', 'progress',
+  'map', 'seats', 'evbar', 'results', 'donut', 'shape',
+];
 const ANIM_TYPES = ['none', 'fade', 'slide', 'pop'];
 const ANIM_DIRS = ['left', 'right', 'up', 'down'];
 
 const schema = require('./schema.json');
+const templates = require('./templates');
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -203,6 +215,7 @@ module.exports = {
   ANIM_TYPES,
   ANIM_DIRS,
   schema,
+  templates,
   validateScene,
   renderTemplate,
   normalizeScene,
